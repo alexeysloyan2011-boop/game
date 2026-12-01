@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Iron Man: открытый мир</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1420;--ink:#e8ecf4;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{height:100%;background:var(--bg);scroll-padding-top:env(safe-area-inset-top,0px)}
+body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:600 14px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+#v{display:block;width:100%;height:100%}
+.b{position:fixed;width:64px;height:64px;border-radius:50%;border:2px solid #8fb4ff88;background:#1a2a4acc;display:grid;place-items:center;font-size:22px;touch-action:none}
+.b:active{background:#38609ae6}
+.t{position:fixed;pointer-events:none;color:#cfd8ea;text-shadow:0 1px 3px #000a}
+body:not([data-s="game"]) .g{display:none!important}
+.scr{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:env(safe-area-inset-top,0px) 12px env(safe-area-inset-bottom,0px);font-family:Orbitron,system-ui,sans-serif;touch-action:manipulation;box-sizing:border-box}
+.scr button{font-family:inherit}
+#menu,#settings{background:#080a10 center/cover}
+#cap{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);font-size:9px;letter-spacing:.35em;opacity:.65;white-space:nowrap}
+#gear{position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);right:12px;background:none;border:0;color:#cfd8ea;font-size:24px;padding:8px}
+#fan{position:relative;display:flex;gap:3px;width:min(88vw,165vh);height:min(42vh,50vw);perspective:900px;margin-top:1vh}
+.strip{position:relative;flex:1;height:100%;transform:rotateY(var(--r));clip-path:polygon(0 var(--a),100% var(--b),100% calc(100% - var(--b)),0 calc(100% - var(--a)));background:#111}
+.strip i{position:absolute;inset:0;background-size:500% 100%;background-position:var(--x) 0;transition:opacity .9s ease var(--d)}
+.strip .a{background-image:var(--A)}.strip .b{background-image:var(--B);opacity:0}
+#fan.alt .b{opacity:1}
+#ttl{position:absolute;left:6%;top:16%;z-index:3;display:flex;flex-direction:column;line-height:.92;pointer-events:none;filter:drop-shadow(0 2px 6px #000b)}
+#ttl b{font-size:clamp(28px,10vh,76px);font-weight:800;background:linear-gradient(180deg,#fff 10%,#facc15 55%,#c41e1e);-webkit-background-clip:text;background-clip:text;color:transparent}
+#ttl small{font-size:clamp(9px,2.2vh,14px);letter-spacing:.3em;color:#e8ecf4;margin-top:6px}
+#btns{display:flex;gap:2.2vw;margin-top:3.4vh;perspective:400px}
+.tb{width:clamp(62px,14vh,92px);height:clamp(40px,9vh,56px);display:grid;place-items:center;background:#161a22;border:0;color:#7d8696;padding:0;clip-path:polygon(10% 0,100% 0,90% 100%,0 100%);transform:rotateX(18deg);transition:.2s}
+.tb svg{width:44%;height:44%;fill:currentColor}
+.tb.on{background:#2b3346;color:#fff;transform:rotateX(18deg) scale(1.2)}
+#lab{margin-top:1.8vh;min-height:1.4em;font-weight:800;font-size:clamp(13px,3.4vh,20px);letter-spacing:.14em;text-transform:uppercase}
+.back,.q{background:#161c2acc;color:#e8ecf4;border:1.5px solid #8fb4ff66;border-radius:10px;padding:10px 16px;font-size:13px;letter-spacing:.06em}
+.back{position:absolute;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px)}
+.q.on{border-color:#58a6ff;background:#264a8acc}
+#costumes{justify-content:flex-end;background:linear-gradient(0deg,#050810f0 0,#05081000 58%)}
+#cname{font-size:clamp(20px,5vh,30px);font-weight:800;letter-spacing:.08em;text-shadow:0 2px 8px #000}
+#cdesc{opacity:.8;font-size:12px;margin:4px 0 10px;text-align:center}
+#cards{display:flex;gap:10px;overflow-x:auto;max-width:100%;padding:6px 4px 14px}
+.card{flex:none;width:92px;text-align:center;padding:8px 6px;border-radius:12px;background:#121826d9;border:2px solid #ffffff22;font-size:11px;font-weight:600}
+.card i{display:block;height:46px;border-radius:8px;margin-bottom:6px}
+.card.on{border-color:#58a6ff;background:#1b2a4add}
+#settings h2{margin:0 0 6px;letter-spacing:.1em}#settings p{margin:14px 0 8px;opacity:.8;font-size:13px}
+#settings .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:10px;z-index:30;display:none;font-size:13px}
+#hint,#hud{display:none!important}
+#hc{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#0000 40%,#ff1a0099 100%);opacity:0;z-index:4}
+.box{position:fixed;z-index:5;background:#12306acc;border:1px solid #8fc4ff99;box-shadow:inset 0 0 12px #4a90ff44;padding:7px 14px;color:#e8f2ff;font:600 12px Orbitron,system-ui,sans-serif;pointer-events:none;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px)}
+.box b{color:#ffc61a;letter-spacing:.06em}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:7px;width:min(94vw,760px);max-height:36vh;overflow-y:auto;padding:4px}
+.card{width:auto;padding:6px 3px;font-size:11px}.card i{height:30px;margin-bottom:4px}
+
+.upd-panel{width:min(92vw,440px);box-sizing:border-box;padding:20px 16px;border:1px solid #5476a8;border-radius:16px;background:linear-gradient(145deg,#172238ee,#0c111dee);box-shadow:0 12px 35px #0008;text-align:center}
+.upd-title{font-size:11px;letter-spacing:.22em;color:#8fb4ff;margin-bottom:16px}
+.upd-status{font-size:17px;font-weight:800;line-height:1.45;color:#f2f5ff;min-height:48px}
+.upd-details{font-size:11px;opacity:.72;margin:10px 0 18px;overflow-wrap:anywhere}
+.upd-button{display:block;width:100%;margin:9px 0;padding:13px 12px;font-size:12px}
+.upd-link{display:block;margin-top:16px;color:#9fc4ff;font-size:12px;text-decoration:none}
+.upd-note{max-width:440px;margin:16px 8px 0;font-size:10px;line-height:1.55;opacity:.7;text-align:center}
+</style>
+</head>
+<body data-s="menu">
+<canvas id="v"></canvas>
+<div class="scr" id="menu">
+  <div id="cap">ОТКРЫТЫЙ МИР · ВЕРСИЯ 0.4</div><button id="gear">⚙</button>
+  <div id="fan"><div id="ttl"><b>IRON</b><b>MAN</b><small>ОТКРЫТЫЙ МИР</small></div></div>
+  <div id="btns">
+    <button class="tb on" data-go="game"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
+    <button class="tb" data-go="costumes"><svg viewBox="0 0 24 24"><path d="M8 3L3 6l2 4 2-1v11h10V9l2 1 2-4-5-3c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z"/></svg></button>
+    <button class="tb" data-go="settings"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10.3 2h3.4l.5 2.6 1.6.9 2.5-.9 1.7 3-2 1.7v1.8l2 1.7-1.7 3-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9-1.7-3 2-1.7v-1.8l-2-1.7 1.7-3 2.5.9 1.6-.9z"/></svg></button>
+    <button class="tb" data-go="updates" aria-label="Проверка обновлений"><svg viewBox="0 0 24 24"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="tb" data-go="exit"><svg viewBox="0 0 24 24"><path d="M5 3.6L12 10.6 19 3.6 20.4 5 13.4 12 20.4 19 19 20.4 12 13.4 5 20.4 3.6 19 10.6 12 3.6 5z"/></svg></button>
+  </div>
+  <div id="lab">Играть</div>
+</div>
+<div class="scr" id="costumes" style="display:none"><button class="back" data-back>‹ Назад</button><div id="cname"></div><div id="cdesc"></div><div id="cards"></div></div>
+<div class="scr" id="settings" style="display:none"><button class="back" data-back>‹ Назад</button><h2>Настройки</h2><p>Качество графики</p>
+  <div class="row"><button class="q">Экономно</button><button class="q">Нормально</button><button class="q">Красиво</button></div><p>«Экономно» — для слабых телефонов, «Красиво» — тени и высокое разрешение</p></div>
+<div class="scr" id="updates" style="display:none">
+  <button class="back" data-back>‹ Назад</button>
+  <h2 style="margin:0 0 12px;text-align:center">Проверка обновлений</h2>
+  <div class="upd-panel">
+    <div class="upd-title">IRON MAN · GITHUB</div>
+    <div id="updStatus" class="upd-status">Нажми кнопку, чтобы проверить обновления</div>
+    <div id="updDetails" class="upd-details">Источник: ветка main</div>
+    <button id="updCheck" class="q upd-button">Проверить обновления</button>
+    <button id="updReload" class="q upd-button" style="display:none">Перезагрузить игру</button>
+    <button id="updAccept" class="q upd-button" style="display:none">Я установил обновление</button>
+    <a class="upd-link" href="https://github.com/alexeysloyan2011-boop/game/tree/main" target="_blank" rel="noopener">Открыть репозиторий GitHub ↗</a>
+  </div>
+  <p class="upd-note">Проверка сравнивает последний коммит GitHub с сохранённым коммитом при первой проверке. Если игра открыта как скачанный HTML, новую версию нужно скачать с GitHub вручную.</p>
+</div>
+<div id="toast"></div>
+<canvas id="hc" class="g"></canvas><div class="g" id="hurt"></div>
+<div class="box g" id="obj" style="left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);text-align:center;max-width:min(62vw,520px)"></div>
+<div class="box g" id="dlg" style="display:none;left:50%;top:calc(env(safe-area-inset-top,0px) + 58px);transform:translateX(-50%);max-width:min(62vw,420px)"></div>
+<div class="box g" id="tip" style="display:none;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);max-width:min(52vw,380px);text-align:center"></div>
+<div class="t g" id="hud" style="left:12px;top:calc(env(safe-area-inset-top,0px) + 10px)"></div>
+<div class="t g" id="hint" style="left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);font-size:12px">▲ взлёт · ⚡ ускорение · ✦ репульсор</div>
+<div class="b g" id="up" style="right:22px;bottom:calc(env(safe-area-inset-bottom,0px) + 118px)">▲</div>
+<div class="b g" id="dn" style="right:22px;bottom:calc(env(safe-area-inset-bottom,0px) + 30px)">▼</div>
+<div class="b g" id="bs" style="right:106px;bottom:calc(env(safe-area-inset-bottom,0px) + 30px)">⚡</div>
+<div class="b g" id="fi" style="right:106px;bottom:calc(env(safe-area-inset-bottom,0px) + 118px)">✦</div>
+<div class="b g" id="pm" style="right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);width:44px;height:44px;font-size:18px">☰</div>
+<div class="t" id="sb" style="display:none;width:112px;height:112px;margin:-56px 0 0 -56px;border:2px solid #8fb4ff88;border-radius:50%"></div>
+<div class="t" id="sk" style="display:none;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#8fb4ffaa"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+if (!window.THREE) { document.body.insertAdjacentHTML('beforeend', '<div class="t" style="inset:0;display:grid;place-items:center;font-size:17px">Не удалось загрузить three.js — проверь интернет</div>'); throw 0; }
+
+// ---------- Сцена ----------
+const cv = $('v'), renderer = new THREE.WebGLRenderer({canvas: cv, antialias: false, powerPreference: 'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); // легче для слабых телефонов
+renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.8;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0.73, 0.78, 0.83); scene.fog = new THREE.Fog(new THREE.Color(0.73, 0.78, 0.83).convertSRGBToLinear(), 120, 560); // цвет дымки = цвет неба у горизонта
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const cam = new THREE.PerspectiveCamera(62, 1, 0.5, 700);
+// Небо с дымкой и солнцем; из него же строим окружение, чтобы броня отражала небо
+const SUNV = new THREE.Vector3(0.4, 0.8, 0.3).normalize();
+const sky = new THREE.Mesh(new THREE.SphereGeometry(640, 24, 16), new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, fog: false, uniforms: {sun: {value: SUNV}},
+  vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: 'varying vec3 vP; uniform vec3 sun; void main(){ vec3 d = normalize(vP); float h = clamp(d.y, 0., 1.); vec3 c = mix(vec3(.73, .78, .83), vec3(.30, .44, .66), pow(h, .55)); c = mix(vec3(.62, .66, .70), c, smoothstep(-.25, .05, d.y)); float s = max(dot(d, sun), 0.); c += vec3(1., .82, .55) * (pow(s, 12.) * .35 + pow(s, 400.) * 1.5); gl_FragColor = vec4(c, 1.); }'}));
+sky.renderOrder = -1; sky.frustumCulled = false;
+{ const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.add(sky); scene.environment = pm.fromScene(es, 0, 0.1, 2000).texture; scene.add(sky); pm.dispose(); }
+function size() { const w = cv.clientWidth, h = cv.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener('resize', size); size();
+scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x445566, 0.8));
+const sun = new THREE.DirectionalLight(0xfff1d6, 1.3); sun.position.set(200, 400, 150); scene.add(sun, sun.target);
+sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, {left: -90, right: 90, top: 90, bottom: -90, near: 10, far: 700}); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0006;
+const rim = new THREE.DirectionalLight(0x8ab8ff, 0.6); rim.position.set(-200, 150, -300); scene.add(rim);
+
+// ---------- Бесконечный город: здания считаются из координат клетки ----------
+const CELL = 60, N = 21;
+function hash(i, j) { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function bld(i, j) {
+  if (((i % 4) + 4) % 4 === 0 || ((j % 4) + 4) % 4 === 0 || hash(i, j) < 0.12) return null; // улицы и пустыри
+  const r = hash(j + 99, i - 7);
+  return {w: CELL * (0.45 + 0.3 * hash(i + 5, j + 3)), h: 25 + r * r * 160};
+}
+// Фасад: серые панели, колонны и окна (6 окон × 6 этажей) — по мотивам фото
+const fc = document.createElement('canvas'); fc.width = fc.height = 512; const fx = fc.getContext('2d');
+{
+  const cs = 512 / 6; let sd = 5; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  fx.fillStyle = '#c4c6c2'; fx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 700; i++) { fx.fillStyle = `rgba(90,92,88,${0.03 + rnd() * 0.05})`; fx.fillRect(rnd() * 512, rnd() * 512, 2 + rnd() * 6, 1 + rnd() * 3); } // фактура бетона
+  const PAL = ['#1c2a31', '#223640', '#272d36', '#2d7783', '#357f8d', '#276772', '#5ea3b3'];
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) {
+    const x = c * cs + cs * 0.13, y = r * cs + cs * 0.2, w = cs * 0.74, hh = cs * 0.58;
+    fx.fillStyle = '#8c908f'; fx.fillRect(x - 2, y - 2, w + 4, hh + 4);                                  // рама
+    fx.fillStyle = rnd() < 0.05 ? '#e9bf5c' : PAL[Math.floor(rnd() * PAL.length)]; fx.fillRect(x, y, w, hh); // стекло (изредка горит свет)
+    const g = fx.createLinearGradient(0, y, 0, y + hh); g.addColorStop(0, 'rgba(255,255,255,.1)'); g.addColorStop(1, 'rgba(0,0,0,.35)'); fx.fillStyle = g; fx.fillRect(x, y, w, hh);
+    fx.fillStyle = '#d9dad6'; fx.fillRect(x - 3, y + hh + 2, w + 6, 3);                                   // подоконник
+  }
+  fx.fillStyle = '#aeb0ac'; for (const c of [0, 3]) fx.fillRect(c * cs - 2, 0, 5, 512);                  // колонны через каждые 3 окна
+  fx.fillStyle = '#b4b6b2'; for (let r = 0; r < 6; r++) fx.fillRect(0, r * cs - 3, 512, 6);              // перекрытия этажей
+}
+const facade = new THREE.CanvasTexture(fc); facade.wrapS = facade.wrapT = THREE.RepeatWrapping; facade.encoding = THREE.sRGBEncoding; facade.anisotropy = 4;
+const bm = new THREE.MeshLambertMaterial({map: facade});
+bm.onBeforeCompile = sh => { // у каждого здания своё число повторов текстуры, крыша — серая
+  sh.vertexShader = 'attribute vec2 aRep;\nvarying vec2 vRep;\nvarying float vTop;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRep = aRep; vTop = abs(normal.y);');
+  sh.fragmentShader = 'varying vec2 vRep;\nvarying float vTop;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nvec4 tc = texture2D(map, vUv * vRep); tc = mapTexelToLinear(tc); diffuseColor *= tc;\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3), vTop);');
+};
+const rep = new THREE.InstancedBufferAttribute(new Float32Array(N * N * 2), 2), bgeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0); bgeo.setAttribute('aRep', rep);
+const inst = new THREE.InstancedMesh(bgeo, bm, N * N); inst.castShadow = inst.receiveShadow = true;
+inst.frustumCulled = false; scene.add(inst);
+const M = new THREE.Matrix4(), C = new THREE.Color(); let ci = 1e9, cj = 1e9;
+function rebuild(i0, j0) {
+  let n = 0; const r = (N - 1) / 2;
+  for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+    const i = i0 + a, j = j0 + b, k = bld(i, j); if (!k) continue;
+    M.makeScale(k.w, k.h, k.w).setPosition(i * CELL, 0, j * CELL); inst.setMatrixAt(n, M);
+    rep.setXY(n, Math.max(1, Math.round(k.w / 27)), Math.max(1, Math.round(k.h / 24)));
+    inst.setColorAt(n++, C.setHSL(0.08 + 0.12 * hash(i, j + 1), 0.06, 0.8 + 0.2 * hash(i + 2, j)));
+  }
+  inst.count = n; rep.needsUpdate = true; inst.instanceMatrix.needsUpdate = true; inst.instanceColor.needsUpdate = true;
+}
+const hit = (x, y, z) => { if (Math.abs(x) < 20 && Math.abs(z + 480) < 20 && y < 232) return true; const i = Math.round(x / CELL), j = Math.round(z / CELL), b = bld(i, j); return b && y < b.h + 3 && Math.abs(x - i * CELL) < b.w / 2 + 2 && Math.abs(z - j * CELL) < b.w / 2 + 2; };
+
+// Земля: текстура 4×4 клетки (первая строка и колонка — дороги)
+const tc = document.createElement('canvas'); tc.width = tc.height = 256; const g2 = tc.getContext('2d');
+g2.fillStyle = '#56606e'; g2.fillRect(0, 0, 256, 256); g2.fillStyle = '#262b33'; g2.fillRect(0, 0, 256, 64); g2.fillRect(0, 0, 64, 256);
+g2.fillStyle = '#d9c36a'; for (let k = 80; k < 256; k += 32) { g2.fillRect(k, 30, 16, 4); g2.fillRect(30, k, 4, 16); }
+const tex = new THREE.CanvasTexture(tc); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(14, 14); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3360, 3360), new THREE.MeshLambertMaterial({map: tex})); ground.receiveShadow = true; ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+// ---------- Герой: сочленённая модель из примитивов (суставы — группы) ----------
+// Материалы брони: уменьшаем металлические блики, чтобы цвета костюмов не выглядели белыми.
+// Броня использует Phong-материалы: они не подхватывают яркую карту окружения
+// и сохраняют заданные цвета на мобильных браузерах.
+const redM = new THREE.MeshPhongMaterial({color: 0xc41e1e, specular: 0x292929, shininess: 28});
+const goldM = new THREE.MeshPhongMaterial({color: 0xfacc15, specular: 0x333333, shininess: 38});
+const jointM = new THREE.MeshPhongMaterial({color: 0x334155, specular: 0x202020, shininess: 18});
+const glowM = new THREE.MeshStandardMaterial({color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 2.5, roughness: 0.15});
+const flameM = new THREE.MeshBasicMaterial({color: 0x67e8f9, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, fog: false, depthWrite: false});
+const G = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+const part = (parent, geo, mat, pos = [0, 0, 0], rot = [0, 0, 0]) => { const m = new THREE.Mesh(geo, mat); m.position.set(...pos); m.rotation.set(...rot); parent.add(m); return m; };
+const Cyl = (a, b, h, s = 12) => new THREE.CylinderGeometry(a, b, h, s), Box = (a, b, c) => new THREE.BoxGeometry(a, b, c), Sph = (r, s = 12) => new THREE.SphereGeometry(r, s, s);
+
+const hero = new THREE.Group(); hero.rotation.order = 'YXZ'; hero.rotation.y = Math.PI; scene.add(hero);
+const body = G(hero); body.scale.setScalar(1.3);
+const hips = G(body), torso = G(hips, 0, 0.14, 0), head = G(torso, 0, 0.88, 0.02);
+const lSh = G(torso, -0.66, 0.78, 0), lEl = G(lSh, 0, -0.48, 0), rSh = G(torso, 0.66, 0.78, 0), rEl = G(rSh, 0, -0.48, 0);
+const lHip = G(hips, -0.27, -0.1, 0), lKn = G(lHip, 0, -0.58, 0), rHip = G(hips, 0.27, -0.1, 0), rKn = G(rHip, 0, -0.58, 0);
+part(hips, Cyl(0.36, 0.3, 0.26, 14), jointM); part(hips, Box(0.62, 0.08, 0.4), goldM, [0, 0.11, 0.01]);
+// торс: широкие плечи, плоская грудная пластина, блочный пресс, реактор по центру
+const T = (geo, mat, y, sz) => { const o = part(torso, geo, mat, [0, y, 0]); o.scale.z = sz; return o; };
+part(torso, Box(0.8, 0.1, 0.5), goldM, [0, 0.0, 0]);                                              // пояс
+part(torso, Box(0.72, 0.3, 0.44), redM, [0, 0.19, 0]);                                             // пресс — прямой блок
+for (const y of [0.12, 0.24]) part(torso, Box(0.74, 0.02, 0.46), goldM, [0, y, 0]);               // линии секций
+for (const sd of [-1, 1]) part(torso, Box(0.06, 0.26, 0.3), goldM, [sd * 0.38, 0.19, 0]);         // боковые пластины
+T(Cyl(0.84, 0.66, 0.5, 4).rotateY(Math.PI / 4), redM, 0.6, 0.62);                                // грудь: трапеция, шире вверху
+part(torso, Box(0.62, 0.34, 0.08), goldM, [0, 0.66, 0.35]);                                       // плоская грудная пластина
+part(torso, new THREE.TorusGeometry(0.13, 0.03, 8, 20), goldM, [0, 0.6, 0.4]); part(torso, Cyl(0.105, 0.105, 0.04, 16), glowM, [0, 0.6, 0.4], [Math.PI / 2, 0, 0]); // реактор
+part(torso, Cyl(0.26, 0.34, 0.1, 12), goldM, [0, 0.84, 0]); part(torso, Cyl(0.16, 0.2, 0.2), jointM, [0, 0.9, 0.02]); // воротник и шея
+part(torso, Box(0.8, 0.5, 0.1), redM, [0, 0.6, -0.35]); for (const sd of [-1, 1]) part(torso, Box(0.1, 0.3, 0.04), goldM, [sd * 0.18, 0.6, -0.42]); // спина
+part(head, Sph(0.27, 16), redM, [0, 0.2, -0.01]); part(head, Box(0.3, 0.3, 0.14), goldM, [0, 0.18, 0.19]);
+part(head, Box(0.09, 0.04, 0.04), glowM, [-0.08, 0.22, 0.265], [0, 0, -0.1]); part(head, Box(0.09, 0.04, 0.04), glowM, [0.08, 0.22, 0.265], [0, 0, 0.1]);
+function arm(sh, el, side) {
+  const pd = part(sh, Sph(0.26, 14), redM); pd.scale.y = 0.85; part(sh, new THREE.TorusGeometry(0.2, 0.03, 8, 18), goldM, [0, -0.1, 0], [Math.PI / 2, 0, 0]); part(sh, Cyl(0.15, 0.13, 0.44, 14), redM, [0, -0.24, 0]); // наплечник
+  part(el, Sph(0.135), jointM); part(el, Cyl(0.135, 0.155, 0.42, 14), redM, [0, -0.22, 0]);
+  part(el, Box(0.1, 0.24, 0.16), goldM, [side * 0.11, -0.22, 0]); part(el, Box(0.18, 0.12, 0.2), redM, [0, -0.49, 0.02]);
+  return part(el, new THREE.CircleGeometry(0.06, 12), glowM, [0, -0.555, 0.02], [Math.PI / 2, 0, 0]);
+}
+function leg(hp, kn, side) {
+  part(hp, Sph(0.175, 14), jointM); part(hp, Cyl(0.175, 0.155, 0.54, 14), redM, [0, -0.29, 0]); part(hp, Box(0.05, 0.34, 0.12), goldM, [side * 0.15, -0.28, 0.02]);
+  part(kn, Sph(0.155, 14), goldM); part(kn, Cyl(0.15, 0.125, 0.5, 14), redM, [0, -0.27, 0]); part(kn, Box(0.045, 0.3, 0.1), goldM, [side * 0.135, -0.26, 0.02]);
+  part(kn, Cyl(0.13, 0.15, 0.16, 14), goldM, [0, -0.53, 0.02]); part(kn, Box(0.2, 0.11, 0.32), redM, [0, -0.57, 0.06]);
+  const nz = part(kn, Cyl(0.09, 0.115, 0.08, 14), jointM, [0, -0.64, 0.02]);
+  part(nz, new THREE.CircleGeometry(0.065, 12), glowM, [0, -0.042, 0], [Math.PI / 2, 0, 0]);
+  return part(nz, new THREE.ConeGeometry(0.09, 0.44, 12), flameM, [0, -0.26, 0], [Math.PI, 0, 0]); // огонь из сопла
+}
+arm(lSh, lEl, -1); const rPalm = arm(rSh, rEl, 1); const lFlame = leg(lHip, lKn, -1), rFlame = leg(rHip, rKn, 1);
+hero.traverse(o => { if (o.isMesh) o.castShadow = true; });
+
+// ---------- Управление ----------
+const keys = {}, hold = {up: 0, dn: 0, bs: 0}, st = {id: null, ox: 0, oy: 0, x: 0, y: 0, R: 56}, look = {id: null, x: 0, y: 0};
+addEventListener('keydown', e => { keys[e.code] = 1; if (e.code === 'KeyF' && !e.repeat) chargeStart(); }); addEventListener('keyup', e => { keys[e.code] = 0; if (e.code === 'KeyF') chargeEnd(); });
+for (const k of ['up', 'dn', 'bs']) {
+  const el = $(k); el.addEventListener('pointerdown', e => { hold[k] = 1; el.setPointerCapture(e.pointerId); });
+  for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => { hold[k] = 0; });
+}
+$('fi').addEventListener('pointerdown', e => { chargeStart(); $('fi').setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel']) $('fi').addEventListener(t, chargeEnd);
+function drawStick() {
+  const dx = st.x - st.ox, dy = st.y - st.oy, d = Math.hypot(dx, dy) || 1, k = Math.min(d, st.R) / d;
+  $('sk').style.left = st.ox + dx * k + 'px'; $('sk').style.top = st.oy + dy * k + 'px';
+}
+cv.addEventListener('pointerdown', e => {
+  if (e.clientX < innerWidth / 2 && st.id === null) {
+    st.id = e.pointerId; st.ox = st.x = e.clientX; st.oy = st.y = e.clientY;
+    $('sb').style.cssText += `display:block;left:${st.ox}px;top:${st.oy}px`; $('sk').style.display = 'block'; drawStick();
+  } else if (e.clientX >= innerWidth / 2 && look.id === null) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; }
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerId === st.id) { st.x = e.clientX; st.y = e.clientY; drawStick(); }
+  else if (e.pointerId === look.id) {
+    P.yaw -= (e.clientX - look.x) * 0.006; P.pitch = Math.max(-0.2, Math.min(1.1, P.pitch + (e.clientY - look.y) * 0.005));
+    look.x = e.clientX; look.y = e.clientY;
+  }
+});
+const end = e => { if (e.pointerId === st.id) { st.id = null; $('sb').style.display = $('sk').style.display = 'none'; } if (e.pointerId === look.id) look.id = null; };
+cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+addEventListener('contextmenu', e => e.preventDefault());
+let hintT = 0;
+
+// ---------- Репульсор: луч из ладони туда, куда смотрит камера ----------
+const bolts = [], boltG = new THREE.SphereGeometry(0.4, 8, 8), boltM = new THREE.MeshBasicMaterial({color: 0x9be7ff, blending: THREE.AdditiveBlending, fog: false});
+let blast = 0; const dd = new THREE.Vector3();
+let chg = 0, chgOn = false, lockD = null;
+function shoot(big) {
+  if (screen !== 'game' || (blast > 0.15 && !big)) return; blast = big ? 0.7 : 0.45; if (big) energy -= 30;
+  const m = new THREE.Mesh(boltG, boltM); hero.updateMatrixWorld(true); rPalm.getWorldPosition(m.position);
+  cam.getWorldDirection(dd); if (lockD) dd.copy(lockD.m.position).sub(m.position).normalize(); // автонаведение на цель в прицеле
+  m.scale.setScalar(big ? 2.6 : 1); m.userData = {v: dd.clone().multiplyScalar(big ? 200 : 170), life: 2.2, dmg: big ? 4 : 1}; scene.add(m); bolts.push(m);
+}
+function chargeStart() { if (screen === 'game' && !chgOn) { chgOn = true; chg = 0; } }
+function chargeEnd() { if (!chgOn) return; chgOn = false; const big = chg > 0.8 && energy >= 30; chg = 0; shoot(big); }
+
+// ---------- Физика и анимации ----------
+let GR = 1.9, sScale = 1; // высота таза над землёй, когда стоит на ногах
+const P = {pos: new THREE.Vector3(0, GR, 0), vel: new THREE.Vector3(), yaw: 0, pitch: 0.25};
+const PV = {pos: new THREE.Vector3(0, GR, 0), vel: new THREE.Vector3(), yaw: Math.PI, pitch: 0.12}; // стенд для костюмов
+const clock = new THREE.Clock(), tv = new THREE.Vector3(); let frames = 0, camD = 8, walk = 0;
+const damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt)), lerp = (a, b, k) => a + (b - a) * k;
+function step(dt) {
+  const t = clock.elapsedTime, live = screen === 'game', S = live ? P : PV;
+  let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), iy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  if (st.id !== null) { const dx = st.x - st.ox, dy = st.y - st.oy, d = Math.hypot(dx, dy); if (d > 6) { const k = Math.min(d, st.R) / st.R; ix = dx / d * k; iy = dy / d * k; } }
+  const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; } if (!live) ix = iy = 0;
+  const s = Math.sin(S.yaw), c = Math.cos(S.yaw), fwd = -iy, boost = live && energy > 4 && (hold.bs || keys.ShiftLeft) ? 3 : 1;
+  const up = live ? (hold.up || keys.Space ? 1 : 0) - (hold.dn || keys.KeyC ? 1 : 0) : 0, p = S.pos;
+  const grounded = p.y <= GR + 0.05;
+  tv.set(-s * fwd + c * ix, 0, -c * fwd - s * ix).multiplyScalar(grounded ? 22 * (boost > 1 ? 1.4 : 1) : 45 * boost);
+  const kx = 1 - Math.exp(-(grounded ? 10 : 4) * dt); S.vel.x += (tv.x - S.vel.x) * kx; S.vel.z += (tv.z - S.vel.z) * kx;
+  S.vel.y += ((grounded && up < 0 ? 0 : up * (boost > 1 ? 60 : 32)) - S.vel.y) * (1 - Math.exp(-5 * dt));
+  const nx = p.x + S.vel.x * dt, ny = Math.max(GR, p.y + S.vel.y * dt), nz = p.z + S.vel.z * dt;
+  if (!hit(nx, p.y, p.z)) p.x = nx; else S.vel.x = 0;
+  if (!hit(p.x, p.y, nz)) p.z = nz; else S.vel.z = 0;
+  if (!hit(p.x, ny, p.z)) p.y = ny; else S.vel.y = 0;
+  if (p.y <= GR && S.vel.y < 0) S.vel.y = 0;
+
+  const hs = Math.hypot(S.vel.x, S.vel.z), onGround = p.y <= GR + 0.05 && up <= 0, air = !onGround;
+  const fT = air ? Math.min(hs / 60, 1) : 0, walking = onGround && hs > 0.5, sp = onGround ? Math.min(1, Math.max(0, (hs - 6) / 14)) : 0; // sp: 0 — трусца, 1 — полный спринт
+  // fT: 0 — парит, 1 — летит на полной скорости
+  blast = Math.max(0, blast - dt);
+  walk = walking ? walk + dt * (7 + hs * 0.35) : damp(walk, 0, 6, dt);
+
+  // курс: бежит/летит по движению, при выстреле смотрит туда же, куда камера
+  let d = 0; const aimCam = blast > 0 || chgOn;
+  if (aimCam || hs > 1) { d = (aimCam ? Math.atan2(-s, -c) : Math.atan2(S.vel.x, S.vel.z)) - hero.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); hero.rotation.y += d * (1 - Math.exp(-9 * dt)); }
+  hero.rotation.x = damp(hero.rotation.x, air ? (aimCam ? 0.25 : fT * 1.35) : sp * 0.12, 6, dt);               // наклон вперёд в полёте
+  hero.rotation.z = damp(hero.rotation.z, air && !aimCam ? -Math.max(-0.7, Math.min(0.7, d * 0.9)) : 0, 5, dt); // крен в повороте
+  hero.position.copy(p); if (!live) hero.rotation.y += dt * 0.7; // в меню костюмов герой медленно вращается
+
+  // тело
+  const sn = Math.sin(walk), cs = Math.cos(walk);
+  hips.position.y = damp(hips.position.y, walking ? Math.abs(sn) * (0.065 + sp * 0.1) - 0.02 : (onGround ? Math.sin(t * 1.8) * 0.015 : Math.sin(t * 2.2) * 0.05 * (1 - fT)), 10, dt);
+  torso.rotation.x = damp(torso.rotation.x, walking ? -0.1 + sp * 0.65 : 0, 8, dt); // в спринте корпус наклонён вперёд
+  torso.rotation.y = damp(torso.rotation.y, walking ? -sn * 0.22 * sp : 0, 12, dt);   // и закручивается в такт шагу
+  head.rotation.x = damp(head.rotation.x, air ? -fT : Math.sin(t * 1.8) * 0.03 - sp * 0.4, 8, dt); // в полёте голова поднята и смотрит вперёд
+  // ноги
+  let lH = 0, rH = 0, lK = 0.02, rK = 0.02;
+  if (walking) { const aH = 0.56 + sp * 0.5, aK = 0.65 + sp * 0.95; lH = -sn * aH; rH = sn * aH; lK = Math.max(0, cs) * aK + 0.06 + sp * 0.1; rK = Math.max(0, -cs) * aK + 0.06 + sp * 0.1; } // шире шаг, пятки к ягодицам
+  else if (air) { lH = rH = lerp(0.05 + Math.sin(t * 2) * 0.05, 0.14, fT); lK = rK = lerp(0.14, 0.05, fT); }
+  const dr = 12 + sp * 20; // быстрее отклик суставов в спринте
+  lHip.rotation.x = damp(lHip.rotation.x, lH, dr, dt); rHip.rotation.x = damp(rHip.rotation.x, rH, dr, dt);
+  lKn.rotation.x = damp(lKn.rotation.x, lK, dr, dt); rKn.rotation.x = damp(rKn.rotation.x, rK, dr, dt);
+  // руки: ходьба / парение (ладони вниз) / полёт (руки вдоль тела) / выстрел
+  let lS = -0.08, rS = -0.08, lE = -0.25, rE = -0.25, sz = 0.14;
+  if (walking) { const aS = 0.42 + sp * 0.55, e0 = 0.35 + sp * 1.15, e1 = 0.35 + sp * 0.2; lS = sn * aS; rS = -sn * aS; lE = -e0 - Math.max(0, -sn) * e1; rE = -e0 - Math.max(0, sn) * e1; sz = 0.14 - sp * 0.08; } // руки согнуты под 90° и качаются
+  else if (air) { lS = rS = lerp(-0.2, 0.22, fT); lE = rE = lerp(-0.5, -0.08, fT); sz = lerp(0.5, 0.22, fT); }
+  let rSz = sz; if (aimCam) { rS = -Math.PI * 0.48; rE = -0.05; rSz = 0.08; }
+  lSh.rotation.x = damp(lSh.rotation.x, lS, 10 + sp * 18, dt); lSh.rotation.z = damp(lSh.rotation.z, -sz, 10, dt); lEl.rotation.x = damp(lEl.rotation.x, lE, 10 + sp * 18, dt);
+  rSh.rotation.x = damp(rSh.rotation.x, rS, aimCam ? 16 : 10 + sp * 18, dt); rSh.rotation.z = damp(rSh.rotation.z, rSz, 10, dt); rEl.rotation.x = damp(rEl.rotation.x, rE, 10 + sp * 18, dt);
+  glowM.emissiveIntensity = aimCam ? 5.5 : 2.5;
+  // огонь из сопел
+  const fire = 0.35 + fT * 0.7 + (boost > 1 ? 0.8 : 0) + Math.abs(up) * 0.25;
+  for (const [f, k] of [[lFlame, 0], [rFlame, 1]]) { f.visible = air; f.scale.set(1, fire * (0.85 + 0.15 * Math.sin(t * 40 + k)), 1); }
+  if (live) { game(dt, t, boost > 1 && air); drawHud(t); }
+
+  // мир и камера (близко, через плечо)
+  const ni = Math.round(p.x / CELL), nj = Math.round(p.z / CELL); if (ni !== ci || nj !== cj) { ci = ni; cj = nj; rebuild(ci, cj); }
+  ground.position.set(Math.round(p.x / 240) * 240 - 30, 0, Math.round(p.z / 240) * 240 - 30);
+  const cp = Math.cos(S.pitch), rx = c, rz = -s, sh = live ? 1.6 : 0;
+  camD += (8 * sScale + Math.min(hs / 60, 1) * 2.5 + (boost > 1 && air ? 1.5 : 0) - camD) * Math.min(1, dt * 4);
+  cam.position.set(p.x + s * cp * camD + rx * sh, Math.max(1, p.y + Math.sin(S.pitch) * camD + 1.2), p.z + c * cp * camD + rz * sh);
+  cam.lookAt(p.x + rx * sh - s * 8, p.y + (live ? 1.2 : 0.3), p.z + rz * sh - c * 8);
+  cam.fov += ((boost > 1 && air ? 78 : 62 + sp * 6) - cam.fov) * Math.min(1, dt * 5); cam.updateProjectionMatrix(); sky.position.copy(cam.position); sun.position.copy(p).addScaledVector(SUNV, 300); sun.target.position.copy(p);
+  if (++frames % 10 === 0) $('hud').textContent = `${aimCam ? 'Репульсор' : onGround ? (walking ? (sp > 0.6 ? 'Спринт' : 'Бег') : 'Стоит') : (fT > 0.3 ? 'Полёт' : 'Парение')} · ${Math.round(p.y - GR)} м · ${Math.round(Math.hypot(hs, S.vel.y) * 3.6)} км/ч`;
+}
+// ---------- Враги, миссии и HUD в стиле Iron Man 2008 ----------
+let energy = 100, health = 100, score = 0, hurt = 0;
+const drones = [], ebolts = [], V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3();
+const dBodyG = new THREE.SphereGeometry(0.9, 10, 8), dEyeG = new THREE.SphereGeometry(0.28, 8, 8), dRotG = new THREE.TorusGeometry(0.8, 0.07, 6, 14), ebG = new THREE.SphereGeometry(0.35, 8, 8);
+const dBodyM = (m => (m.color.convertSRGBToLinear(), m))(new THREE.MeshStandardMaterial({color: 0x2b3038, metalness: 0.8, roughness: 0.35})), dEyeM = new THREE.MeshBasicMaterial({color: 0xff3b30}), ebM = new THREE.MeshBasicMaterial({color: 0xff4b3a, blending: THREE.AdditiveBlending, fog: false});
+function spawnDrone() {
+  const g = new THREE.Group(); g.add(new THREE.Mesh(dBodyG, dBodyM)); const e = new THREE.Mesh(dEyeG, dEyeM); e.position.z = 0.8; g.add(e);
+  for (const sd of [-1, 1]) { const r = new THREE.Mesh(dRotG, dBodyM); r.position.set(sd * 1.1, 0.2, 0); r.rotation.x = Math.PI / 2; g.add(r); }
+  const a = Math.random() * 6.28, r = 90 + Math.random() * 60; g.position.set(P.pos.x + Math.cos(a) * r, Math.max(15, P.pos.y + 10 + Math.random() * 40), P.pos.z + Math.sin(a) * r);
+  g.scale.setScalar(1.8); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g);
+  drones.push({m: g, hp: 3, ang: a, rad: 40 + Math.random() * 25, hgt: 5 + Math.random() * 25, cd: 2 + Math.random() * 2});
+}
+function enemyShot(from) {
+  const b = new THREE.Mesh(ebG, ebM); b.position.copy(from); V2.copy(P.pos); V2.x += (Math.random() - 0.5) * 6; V2.y += (Math.random() - 0.5) * 4; V2.sub(from).normalize();
+  b.userData = {v: V2.clone().multiplyScalar(48), life: 4}; scene.add(b); ebolts.push(b);
+}
+function die() {
+  health = 100; energy = 100; P.pos.set(0, GR, 0); P.vel.set(0, 0, 0); for (const b of ebolts) scene.remove(b); ebolts.length = 0; hurt = 0; score = Math.max(0, score - 200);
+  say('Системы перезагружены. Вы в безопасности, сэр. Продолжим.');
+}
+function game(dt, t, boosting) {
+  const p = P.pos;
+  energy = Math.max(0, Math.min(100, energy + (boosting ? -24 : 14) * dt)); if (chgOn) chg += dt;
+  health = Math.min(100, health + 2 * dt); hurt = Math.max(0, hurt - dt * 1.5);
+  lockD = null; let best = 0.93; cam.getWorldDirection(dd); // цель в прицеле
+  for (const d of drones) { V3.copy(d.m.position).sub(cam.position); const dist = V3.length(); if (dist > 220) continue; const dot = V3.dot(dd) / dist; if (dot > best) { best = dot; lockD = d; } }
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i]; b.position.addScaledVector(b.userData.v, dt); let used = false;
+    for (const d of drones) if (d.m.position.distanceTo(b.position) < 3.2 * (b.userData.dmg > 1 ? 1.6 : 1)) { d.hp -= b.userData.dmg; used = true; break; }
+    if ((b.userData.life -= dt) <= 0 || used) { scene.remove(b); bolts.splice(i, 1); }
+  }
+  for (let i = drones.length - 1; i >= 0; i--) {
+    const d = drones[i], g = d.m;
+    if (d.hp <= 0) { scene.remove(g); drones.splice(i, 1); score += 100; MS.kills++; continue; }
+    d.ang += dt * 0.45; V1.set(p.x + Math.cos(d.ang) * d.rad, Math.max(12, p.y + d.hgt), p.z + Math.sin(d.ang) * d.rad);
+    g.position.lerp(V1, 1 - Math.exp(-1.2 * dt)); g.position.y += Math.sin(t * 3 + i) * 0.03; g.lookAt(p.x, p.y, p.z);
+    d.cd -= dt; if (d.cd <= 0 && g.position.distanceTo(p) < 120) { d.cd = 2.4 + Math.random() * 2; enemyShot(g.position); }
+  }
+  for (let i = ebolts.length - 1; i >= 0; i--) {
+    const b = ebolts[i]; b.position.addScaledVector(b.userData.v, dt);
+    if (b.position.distanceTo(p) < 2.6 * sScale) { health -= 8; hurt = 1; b.userData.life = 0; }
+    if ((b.userData.life -= dt) <= 0) { scene.remove(b); ebolts.splice(i, 1); }
+  }
+  if (health <= 0) die();
+  missionTick(dt);
+}
+
+// Миссии и Башня Старка
+const TOWER = new THREE.Vector3(0, 0, -480), MS = {i: -1, kills: 0, wave: 0, target: null, tt: 0};
+const tower = new THREE.Group(); tower.position.set(TOWER.x, 0, TOWER.z); scene.add(tower);
+const tb = new THREE.Mesh(new THREE.BoxGeometry(34, 230, 34), (m => (m.color.convertSRGBToLinear(), m))(new THREE.MeshStandardMaterial({color: 0x1b2a41, metalness: 0.9, roughness: 0.18}))); tb.position.y = 115; tb.castShadow = true; tower.add(tb);
+const tr = new THREE.Mesh(new THREE.TorusGeometry(24, 1.4, 8, 32), new THREE.MeshBasicMaterial({color: 0x7be3ff, fog: false})); tr.rotation.x = Math.PI / 2; tr.position.y = 222; tower.add(tr);
+const beamG = new THREE.CylinderGeometry(2.2, 2.2, 520, 14, 1, true), beamM = c => new THREE.MeshBasicMaterial({color: c, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, side: THREE.DoubleSide});
+const beacon = new THREE.Mesh(beamG, beamM(0xffd34d)); beacon.visible = false; scene.add(beacon);
+const tbeam = new THREE.Mesh(beamG, beamM(0x7be3ff)); tbeam.position.set(TOWER.x, 260, TOWER.z); scene.add(tbeam);
+function say(s) { const e = $('dlg'); e.innerHTML = '<b>ДЖАРВИС</b><br>' + s; e.style.display = 'block'; clearTimeout(say.t); say.t = setTimeout(() => { e.style.display = 'none'; }, 6500); }
+function tip(s) { const e = $('tip'); e.textContent = s; e.style.display = 'block'; clearTimeout(tip.t); tip.t = setTimeout(() => { e.style.display = 'none'; }, 9000); }
+const MIS = [
+  {t: 'Первый полёт', o: 'Взлети над городом', say: 'Все системы в норме, сэр. Проверим двигатели: наберите высоту.', tip: 'Удерживай ▲ — взлёт. Стик — полёт, ⚡ — ускорение, правая половина экрана — камера', done: () => P.pos.y - GR > 35},
+  {t: 'Манёвренность', o: 'Долети до маяка', say: 'Отметил маяк на карте. Следуйте за жёлтым лучом.', target: new THREE.Vector3(330, 0, -250), done: () => Math.hypot(P.pos.x - 330, P.pos.z + 250) < 40},
+  {t: 'Беспилотники', o: () => `Уничтожь дроны: ${MS.kills}/5`, say: 'Сэр, обнаружены беспилотники. Они открыли огонь!', tip: 'Нажми ✦ — выстрел. Удерживай ✦ — заряд юнибима, отпусти — мощный залп', init: () => { MS.kills = 0; for (let i = 0; i < 5; i++) spawnDrone(); }, done: () => MS.kills >= 5},
+  {t: 'Возвращение', o: 'Вернись в Башню Старка', say: 'Угроза нейтрализована. Возвращаемся в Башню Старка — синий луч на карте.', target: TOWER, done: () => Math.hypot(P.pos.x - TOWER.x, P.pos.z - TOWER.z) < 50},
+  {t: 'Патруль', o: () => `Волна ${MS.wave} · дронов осталось ${drones.length}`, say: 'Сканеры фиксируют новые цели. Защитим город.', loop: true}
+];
+function startMission(i) {
+  MS.i = i; const m = MIS[i]; MS.target = m.target || null; beacon.visible = !!MS.target; if (MS.target) beacon.position.set(MS.target.x, 260, MS.target.z);
+  if (m.init) m.init(); if (m.say) say(m.say); if (m.tip) tip(m.tip); MS.tt = 0;
+}
+function missionTick(dt) {
+  if (MS.i < 0) startMission(0);
+  const m = MIS[MS.i]; MS.tt -= dt;
+  if (m.loop) { if (!drones.length) { MS.wave++; if (MS.wave > 1) { score += 500; say(`Волна ${MS.wave}. Держитесь, сэр!`); } for (let k = 0; k < 3 + MS.wave && k < 14; k++) spawnDrone(); } }
+  else if (m.done()) { score += 250; startMission(MS.i + 1); }
+  if (MS.tt <= 0) { MS.tt = 0.25; $('obj').innerHTML = `<b>${m.t}</b> · ${typeof m.o === 'function' ? m.o() : m.o}<br><small>Очки: ${score}</small>`; }
+}
+
+// HUD: компас, шкала энергии, реактор с ЭКГ, радар, прицел — рисуется на отдельном холсте
+const hc = $('hc'), hx = hc.getContext('2d'); let HW = 0, HH = 0;
+function hsize() { const d = Math.min(devicePixelRatio || 1, 2); HW = innerWidth; HH = innerHeight; hc.width = HW * d; hc.height = HH * d; hx.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener('resize', hsize); hsize();
+const ring = (x, y, r, c, w) => { hx.strokeStyle = c; hx.lineWidth = w; hx.beginPath(); hx.arc(x, y, r, 0, 6.2832); hx.stroke(); };
+const disc = (x, y, r, c) => { hx.fillStyle = c; hx.beginPath(); hx.arc(x, y, r, 0, 6.2832); hx.fill(); };
+function drawHud(t) {
+  hx.clearRect(0, 0, HW, HH); const u = Math.max(0.8, Math.min(HW, HH) / 380), p = P.pos, hd = Math.atan2(-Math.sin(P.yaw), -Math.cos(P.yaw));
+  const CY = '#8fd0ff', GD = '#ffc61a', RD = '#ff4b3a', BG = '#0a1c3acc';
+  hx.font = `700 ${11 * u}px Orbitron,system-ui,sans-serif`; hx.textAlign = 'center'; hx.textBaseline = 'middle';
+  // компас (вверху слева): буквы вращаются с камерой, жёлтая точка — цель задания
+  let R = 30 * u, cx = 16 + R, cy = 16 + R; disc(cx, cy, R, BG); ring(cx, cy, R, CY, 2);
+  for (const [l, a] of [['С', Math.PI], ['В', Math.PI / 2], ['Ю', 0], ['З', -Math.PI / 2]]) { const r = a - hd; hx.fillStyle = l === 'С' ? GD : CY; hx.fillText(l, cx + Math.sin(r) * R * 0.66, cy - Math.cos(r) * R * 0.66); }
+  hx.fillStyle = CY; hx.beginPath(); hx.moveTo(cx, cy - 6 * u); hx.lineTo(cx - 4 * u, cy + 4 * u); hx.lineTo(cx + 4 * u, cy + 4 * u); hx.fill();
+  if (MS.target) { const a = Math.atan2(MS.target.x - p.x, MS.target.z - p.z) - hd; disc(cx + Math.sin(a) * R, cy - Math.cos(a) * R, 5 * u, GD); }
+  // шкала энергии (слева) и реактор со здоровьем и ЭКГ (внизу слева)
+  const ry = HH - 16 - 34 * u, rx = 16 + 34 * u, bx = 16 + R - 5 * u, by0 = cy + R + 14 * u, by1 = ry - 34 * u - 12 * u, ef = energy / 100;
+  hx.strokeStyle = CY; hx.lineWidth = 2; hx.strokeRect(bx, by0, 10 * u, by1 - by0);
+  hx.fillStyle = ef < 0.25 ? RD : GD; hx.fillRect(bx + 2, by1 - 2 - (by1 - by0 - 4) * ef, 10 * u - 4, (by1 - by0 - 4) * ef);
+  disc(rx, ry, 34 * u, BG); ring(rx, ry, 34 * u, CY, 2);
+  const lit = Math.ceil(health / 10); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.2832 - 1.5708; hx.strokeStyle = k < lit ? (health < 30 ? RD : '#dff6ff') : '#2a4a78'; hx.lineWidth = 5 * u; hx.beginPath(); hx.arc(rx, ry, 24 * u, a + 0.06, a + 0.56); hx.stroke(); }
+  disc(rx, ry, 10 * u, health < 30 ? RD : '#bfeaff');
+  const ex = rx + 40 * u, ew = 78 * u, eh = 34 * u; hx.fillStyle = BG; hx.fillRect(ex, ry - eh / 2, ew, eh); hx.strokeStyle = CY; hx.lineWidth = 1; hx.strokeRect(ex, ry - eh / 2, ew, eh);
+  hx.strokeStyle = health < 30 ? RD : '#5ef0a0'; hx.lineWidth = 2; hx.beginPath(); const sp = health < 30 ? 2.6 : 1.4;
+  for (let k = 0; k <= ew; k += 2) { let q = (k / ew * 2 - t * sp) % 1; if (q < 0) q += 1; const y = q > 0.42 && q < 0.5 ? -1 : q >= 0.5 && q < 0.56 ? 0.7 : 0; hx[k ? 'lineTo' : 'moveTo'](ex + k, ry + y * eh * 0.38); } hx.stroke();
+  // радар (вверху справа, под кнопкой паузы): красные — дроны, жёлтый ромб — цель
+  R = 38 * u; cx = HW - 12 - R; cy = 64 + R; disc(cx, cy, R, BG); ring(cx, cy, R, CY, 2.5); ring(cx, cy, R * 0.5, '#3b6aa8', 1);
+  hx.fillStyle = 'rgba(143,208,255,.22)'; hx.beginPath(); hx.moveTo(cx, cy); hx.arc(cx, cy, R, -2.17, -0.97); hx.fill();
+  const blip = (wx, wz, c, sq) => {
+    const dx = wx - p.x, dz = wz - p.z, a = Math.atan2(dx, dz) - hd, k = Math.min(Math.hypot(dx, dz) / 160, 1) * (R - 4 * u), x = cx + Math.sin(a) * k, y = cy - Math.cos(a) * k;
+    if (sq) { hx.save(); hx.translate(x, y); hx.rotate(0.785); hx.fillStyle = c; hx.fillRect(-4 * u, -4 * u, 8 * u, 8 * u); hx.restore(); } else disc(x, y, 3.2 * u, c);
+  };
+  for (const d of drones) blip(d.m.position.x, d.m.position.z, RD, 0); if (MS.target) blip(MS.target.x, MS.target.z, GD, 1);
+  // прицел: точка в центре, оранжевая рамка на цели с расстоянием, кольцо заряда юнибима
+  disc(HW / 2, HH / 2, 2.5, 'rgba(255,255,255,.7)');
+  if (lockD) { V1.copy(lockD.m.position).project(cam); if (V1.z < 1) {
+    const x = (V1.x * 0.5 + 0.5) * HW, y = (-V1.y * 0.5 + 0.5) * HH, r = 22 * u; hx.strokeStyle = '#ff9a1a'; hx.lineWidth = 3 * u;
+    for (let k = 0; k < 4; k++) { const a = k * 1.5708 + 0.35; hx.beginPath(); hx.arc(x, y, r, a, a + 0.9); hx.stroke(); }
+    hx.fillStyle = '#ff9a1a'; hx.textAlign = 'left'; hx.fillText(Math.round(lockD.m.position.distanceTo(p)) + ' м', x + r + 6, y); hx.textAlign = 'center';
+  } }
+  if (chgOn && chg > 0.1) { hx.strokeStyle = chg > 0.8 ? '#ffffff' : GD; hx.lineWidth = 4 * u; hx.beginPath(); hx.arc(HW / 2, HH / 2, 20 * u, -1.5708, -1.5708 + Math.min(chg / 0.8, 1) * 6.2832); hx.stroke(); }
+  $('hurt').style.opacity = hurt * 0.85;
+}
+
+// ---------- Меню, костюмы, настройки ----------
+let screen = 'menu', savedYaw = Math.PI;
+const hex = n => n.toString(16).padStart(6, '0');
+const SUITS = [
+['Mark I','Тяжёлый серый доспех из металлолома',0x6b7076,0x4b4f55,0x2b2f34,0x9bd8ff],
+['Mark II','Гладкий серебристый прототип',0xd4d8dd,0xaab0b8,0x4a4f57,0x7dd3fc],
+['Mark III','Первый красно-золотой костюм',0xc41e1e,0xfacc15,0x334155,0x38bdf8],
+['Mark IV','Красно-золотой, улучшенный шлем',0xb91c1c,0xf2b705,0x3b3f46,0x38bdf8],
+['Mark V','Складной красно-серебристый',0xc0262d,0xc9ced6,0x2f3640,0x7dd3fc],
+['Mark VI','Красно-золотой, треугольный реактор',0xc81e1e,0xe9b824,0x334155,0x66d9ff],
+['Mark VII','Усиленная броня с массивными наплечниками',0xaa1414,0xf5c518,0x262c36,0x55ccff],
+['Mark VIII','Переходная красно-золотая модель',0xc62828,0xe8b923,0x334155,0x66d9ff],
+['Mark IX','Красно-золотая, улучшенная манёвренность',0xb71c1c,0xf0c030,0x2d3748,0x66d9ff],
+['Mark X','Красно-золотая с репульсорами',0xd32f2f,0xdca90f,0x334155,0x7dd3fc],
+['Mark XI','Скоростной красно-серебристый прототип',0xc62828,0xbfc5ce,0x2f3640,0x7dd3fc],
+['Mark XII','Облегчённый тёмно-серый прототип',0x4b5563,0x9ca3af,0x1f2937,0x7dd3fc],
+['Mark XIII','Красно-серебристый скоростной',0xb91c1c,0xcbd5e1,0x2f3640,0x7dd3fc],
+['Mark XIV','Тёмно-серый скоростной',0x374151,0x6b7280,0x111827,0x7dd3fc],
+['Mark XV «Скрытный»','Чёрно-серебристый стелс-костюм',0x15181e,0xaab2bd,0x0b0d11,0x93c5fd],
+['Mark XVI «Ночной клуб»','Полностью чёрный костюм-невидимка',0x0b0c10,0x1a1d24,0x07080b,0x60a5fa],
+['Mark XVII «Сердцеед»','Красно-золотой, огромный грудной излучатель',0xc81e1e,0xf0b90b,0x334155,0xfff1a8],
+['Mark XVIII «Казанова»','Чёрно-красно-золотой гибрид',0x1c1517,0xd4a017,0x7f1d1d,0xf87171],
+['Mark XIX «Тигр»','Красно-золотой для сверхскоростных полётов',0xd32121,0xf5b800,0x334155,0x7dd3fc],
+['Mark XX «Питон»','Чёрно-золотой для дальних перелётов',0x14161b,0xd9a520,0x2a2112,0xfde68a],
+['Mark XXI «Мидас»','Полностью золотой высотный костюм',0xe3b52a,0xfde68a,0x6b4f12,0xfff3b0],
+['Mark XXII «Хот-род»','Тёмно-серый с пламенем на ногах',0x374151,0xf97316,0x1f2937,0xfb923c],
+['Mark XXIII «Тени»','Пустынный камуфляж',0xb59a6a,0x8a7a55,0x4a4030,0xfcd34d],
+['Mark XXIV «Танк»','Коричнево-золотой тяжёлый',0x6b4423,0xd4a017,0x3a2412,0xfbbf24],
+['Mark XXV «Боец»','Серо-чёрный строительный экзоскелет',0x4b5563,0x111827,0x1f2937,0xf59e0b],
+['Mark XXVI «Гамма»','Зелёно-серый, защита от радиации',0x4d6b50,0x9ca3af,0x1f2937,0x86efac],
+['Mark XXVII «Диско»','Сине-оранжевый хамелеон',0x1d4ed8,0xf97316,0x1e293b,0xfde047],
+['Mark XXVIII «Джек»','Чёрно-оранжевый для зон радиации',0x14161b,0xf97316,0x1f2937,0xfb923c],
+['Mark XXIX «Скрипач»','Красно-чёрный строительный',0xb91c1c,0x111827,0x1f2937,0xfca5a5],
+['Mark XXX «Синяя сталь»','Сине-серебристый, мощный реактор',0x2563eb,0xcbd5e1,0x1e293b,0x93c5fd],
+['Mark XXXI «Поршень»','Зелёно-серебристый скоростной',0x16a34a,0xcbd5e1,0x1f2937,0xbbf7d0],
+['Mark XXXII «Ромео»','Сине-серебристый энергетический',0x1e40af,0xe2e8f0,0x0f172a,0x7dd3fc],
+['Mark XXXIII «Серебряный центурион»','Красно-серебристый с энергощитом',0xc62828,0xd1d5db,0x374151,0x7dd3fc],
+['Mark XXXIV «Левша»','Тёмно-серый спасательный',0x4b5563,0x9ca3af,0x1f2937,0xfbbf24],
+['Mark XXXV «Красный люциан»','Красно-серый спасательный',0xb91c1c,0x9ca3af,0x374151,0xfca5a5],
+['Mark XXXVI «Миротворец»','Оранжево-серый антибунтовой',0xea580c,0x9ca3af,0x374151,0xfdba74],
+['Mark XXXVII «Молот»','Тёмно-зелёный глубоководный',0x14532d,0x4b5563,0x0f172a,0xfef08a],
+['Mark XXXVIII «Игорь»','Гигантский сине-серебристый подъёмник',0x3b82f6,0xcbd5e1,0x1e293b,0x93c5fd,1.5],
+['Mark XXXIX «Звёздный форсаж»','Бело-чёрно-золотой космический',0xf1f5f9,0xd4a017,0x111827,0xfde68a],
+['Mark XL «Дробовик»','Тёмно-серый гиперзвуковой',0x374151,0x6b7280,0x111827,0x38bdf8],
+['Mark XLI «Кости»','Чёрно-золотой скелетообразный',0x0f1115,0xd9a520,0x3a2f12,0xfde68a],
+['Mark XLII «Блудный сын»','Золотой с красными вставками',0xe3b52a,0xb91c1c,0x334155,0x7dd3fc],
+['Mark XLIII','Боевая красно-золотая версия',0xc41e1e,0xfacc15,0x334155,0x38bdf8],
+['Mark XLIV «Халкбастер»','Гигантская модульная броня',0xb91c1c,0xe8b923,0x374151,0x7dd3fc,1.7],
+['Mark XLV','Гладкая красно-золотая, шестиугольный реактор',0xd32f2f,0xf6c34a,0x334155,0x93e0ff],
+['Mark XLVI','Красно-золотая с мини-реакторами',0xc62828,0xf2c230,0x334155,0x7dd3fc],
+['Mark XLVII','Красно-серебристая, дистанционная',0xc62828,0xcfd4dc,0x2f3640,0x7dd3fc],
+['Mark XLVIII','Халкбастер 2.0',0xa61b1b,0xe2b53c,0x374151,0x7dd3fc,1.7],
+['Mark XLIX «Спасительница»','Сине-серебристая обтекаемая',0x2f6fd3,0xdfe6ee,0x1e293b,0x93c5fd],
+['Mark L «Кровоточащий край»','Нанокостюм красно-золотой',0xd62828,0xf7c948,0x334155,0x00e5ff]
+].map(a => ({n: a[0], d: a[1], red: a[2], gold: a[3], joint: a[4], glow: a[5], scale: a[6] || 1}));
+let suit = 0, quality = 1; const QUAL = [0.75, 1, 1.5];
+try { suit = Math.min(+localStorage.getItem('ironSuit') || 0, SUITS.length - 1); const q = localStorage.getItem('ironQ'); quality = q === null ? 1 : +q; } catch (_) {}
+const WH = new THREE.Color(0xffffff), TC = new THREE.Color();
+function applySuit(i) {
+  const s = SUITS[i], lin = (m, hex) => { m.setHex(hex); return m; };
+  lin(redM.color, s.red); lin(goldM.color, s.gold); lin(jointM.color, s.joint); lin(glowM.emissive, s.glow); lin(flameM.color, s.glow);
+  lin(TC, s.glow).lerp(WH, 0.45); glowM.color.copy(TC); boltM.color.copy(TC);
+  sScale = s.scale; body.scale.setScalar(1.3 * sScale); const old = GR; GR = 1.9 * sScale; if (P.pos.y <= old + 0.05) P.pos.y = GR; PV.pos.y = GR; // гигантам — своя высота
+}
+const cards = $('cards');
+SUITS.forEach((s, i) => {
+  const d = document.createElement('div'); d.className = 'card';
+  d.innerHTML = `<i style="background:linear-gradient(135deg,#${hex(s.red)} 50%,#${hex(s.gold)} 50%)"></i>${s.n.split(' ')[1]}`;
+  d.onclick = () => pick(i); cards.appendChild(d);
+});
+function pick(i) {
+  suit = i; applySuit(i); [...cards.children].forEach((c, k) => c.classList.toggle('on', k === i));
+  $('cname').textContent = SUITS[i].n; $('cdesc').textContent = SUITS[i].d; try { cards.children[i].scrollIntoView({block: 'nearest'}); } catch (_) {}
+  try { localStorage.setItem('ironSuit', i); } catch (_) {}
+}
+pick(suit);
+function applyQuality() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUAL[quality])); size();
+  const sh = quality === 2; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; sun.castShadow = sh; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+}
+const qb = [...document.querySelectorAll('.q')];
+qb.forEach((b, k) => b.onclick = () => { quality = k; qb.forEach((x, j) => x.classList.toggle('on', j === k)); applyQuality(); try { localStorage.setItem('ironQ', k); } catch (_) {} });
+qb[quality].classList.add('on'); applyQuality();
+
+function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; setTimeout(() => { t.style.display = 'none'; }, 2200); }
+function showScreen(n) {
+  if (screen === 'costumes' && n !== 'costumes') hero.rotation.y = savedYaw;
+  if (n === 'costumes' && screen !== 'costumes') savedYaw = hero.rotation.y;
+  screen = n; document.body.dataset.s = n;
+  for (const id of ['menu', 'costumes', 'settings', 'updates']) $(id).style.display = id === n ? '' : 'none';
+  st.id = look.id = null; hold.up = hold.dn = hold.bs = 0; $('sb').style.display = $('sk').style.display = 'none';
+  if (n === 'game') { $('hint').style.display = ''; clearTimeout(hintT); hintT = setTimeout(() => { $('hint').style.display = 'none'; }, 9000); }
+}
+const LAB = {game: 'Играть', costumes: 'Костюмы', settings: 'Настройки', updates: 'Обновления', exit: 'Выйти из игры'};
+const tbs = [...document.querySelectorAll('.tb')];
+tbs.forEach(b => b.addEventListener('click', () => {
+  const g = b.dataset.go; tbs.forEach(x => x.classList.toggle('on', x === b)); $('lab').textContent = LAB[g];
+  if (g === 'exit') { try { window.close(); } catch (_) {} toast('Можно закрыть вкладку или приложение'); } else showScreen(g);
+}));
+
+// ---------- Проверка обновлений через GitHub ----------
+const GH_COMMIT_API = 'https://api.github.com/repos/alexeysloyan2011-boop/game/commits/main';
+const GH_REPO_URL = 'https://github.com/alexeysloyan2011-boop/game/tree/main';
+const GH_SAVED_COMMIT_KEY = 'ironGithubLastSeenCommit';
+
+async function checkGithubUpdates() {
+  const status = $('updStatus'), details = $('updDetails'), check = $('updCheck'), reload = $('updReload'), accept = $('updAccept');
+  if (!status || !details || !check) return;
+  check.disabled = true;
+  check.textContent = 'Проверяю GitHub…';
+  status.textContent = 'Соединение с GitHub';
+  details.textContent = 'Получаю последний коммит ветки main…';
+  reload.style.display = 'none';
+  if (accept) accept.style.display = 'none';
+  try {
+    const response = await fetch(GH_COMMIT_API, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: {'Accept': 'application/vnd.github+json'}
+    });
+    if (!response.ok) throw new Error('GitHub ответил: HTTP ' + response.status);
+    const commit = await response.json();
+    if (!commit || !commit.sha) throw new Error('GitHub не вернул номер коммита');
+
+    const latest = commit.sha;
+    const saved = localStorage.getItem(GH_SAVED_COMMIT_KEY);
+    const shortSha = latest.slice(0, 7);
+    const commitDate = commit.commit && commit.commit.committer && commit.commit.committer.date
+      ? new Date(commit.commit.committer.date).toLocaleString()
+      : 'дата неизвестна';
+
+    if (!saved) {
+      localStorage.setItem(GH_SAVED_COMMIT_KEY, latest);
+      status.textContent = 'Проверка подключена';
+      details.textContent = 'Запомнил текущую версию main · ' + shortSha + ' · ' + commitDate + '. Следующие коммиты будут отмечаться как обновления.';
+    } else if (saved !== latest) {
+      status.textContent = 'Доступно обновление!';
+      details.textContent = 'На GitHub новая версия: ' + shortSha + ' · ' + commitDate + '. Открой репозиторий и скачай свежий HTML.';
+      reload.style.display = 'block';
+      reload.onclick = () => location.reload();
+      if (accept) {
+        accept.style.display = 'block';
+        accept.onclick = () => {
+          localStorage.setItem(GH_SAVED_COMMIT_KEY, latest);
+          status.textContent = 'Версия GitHub принята';
+          details.textContent = 'Теперь эта версия сохранена как текущая: ' + shortSha + '.';
+          accept.style.display = 'none';
+          reload.style.display = 'none';
+        };
+      }
+    } else {
+      status.textContent = 'У тебя последняя отмеченная версия';
+      details.textContent = 'Коммит main: ' + shortSha + ' · ' + commitDate + '. Новых коммитов с прошлой проверки нет.';
+    }
+  } catch (error) {
+    status.textContent = 'Не удалось проверить обновления';
+    details.textContent = (error && error.message ? error.message : 'Ошибка сети') + '. Проверь интернет и повтори попытку.';
+  } finally {
+    check.disabled = false;
+    check.textContent = 'Проверить обновления';
+  }
+}
+$('updCheck').addEventListener('click', checkGithubUpdates);
+
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => showScreen('menu'));
+$('gear').onclick = () => showScreen('settings'); $('pm').onclick = () => showScreen('menu');
+addEventListener('keydown', e => { if (e.code === 'Escape') showScreen(screen === 'game' ? 'menu' : screen === 'menu' ? 'game' : 'menu'); });
+
+// Оформление меню: рисуем арт и карту города сами
+function art(kind) {
+  const c = document.createElement('canvas'); c.width = 1000; c.height = 460; const x = c.getContext('2d'); let g;
+  if (kind === 0) { // закат над городом и свечение реактора
+    g = x.createLinearGradient(0, 0, 0, 460); g.addColorStop(0, '#162447'); g.addColorStop(0.55, '#c2455a'); g.addColorStop(1, '#f59e42'); x.fillStyle = g; x.fillRect(0, 0, 1000, 460);
+    g = x.createRadialGradient(720, 290, 10, 720, 290, 270); g.addColorStop(0, 'rgba(190,245,255,.95)'); g.addColorStop(0.25, 'rgba(80,190,255,.5)'); g.addColorStop(1, 'rgba(80,190,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 1000, 460);
+    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let l = 0; l < 2; l++) { x.fillStyle = l ? '#0b1020' : '#2a2d55'; for (let px = -20; px < 1020; px += 40 + rnd() * 50) { const w = 40 + rnd() * 60, hh = (l ? 90 : 150) + rnd() * (l ? 140 : 200); x.fillRect(px, 460 - hh, w, hh); } }
+    x.fillStyle = 'rgba(255,210,127,.8)'; for (let i = 0; i < 160; i++) x.fillRect(rnd() * 1000, 260 + rnd() * 200, 3, 4);
+  } else { // шлем героя
+    g = x.createLinearGradient(0, 0, 0, 460); g.addColorStop(0, '#0a1230'); g.addColorStop(1, '#1b2a55'); x.fillStyle = g; x.fillRect(0, 0, 1000, 460);
+    g = x.createRadialGradient(700, 230, 10, 700, 230, 300); g.addColorStop(0, 'rgba(120,220,255,.6)'); g.addColorStop(1, 'rgba(120,220,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 1000, 460);
+    const cx = 700, cy = 235;
+    x.fillStyle = '#b91c1c'; x.beginPath(); x.moveTo(cx - 120, cy - 150); x.quadraticCurveTo(cx, cy - 235, cx + 120, cy - 150); x.lineTo(cx + 135, cy + 40); x.quadraticCurveTo(cx + 110, cy + 150, cx + 40, cy + 178); x.lineTo(cx - 40, cy + 178); x.quadraticCurveTo(cx - 110, cy + 150, cx - 135, cy + 40); x.closePath(); x.fill();
+    x.fillStyle = '#e8b923'; x.beginPath(); x.moveTo(cx - 95, cy - 95); x.lineTo(cx + 95, cy - 95); x.lineTo(cx + 80, cy + 60); x.lineTo(cx + 35, cy + 150); x.lineTo(cx - 35, cy + 150); x.lineTo(cx - 80, cy + 60); x.closePath(); x.fill();
+    x.shadowColor = '#7be3ff'; x.shadowBlur = 22; x.fillStyle = '#e6fbff';
+    for (const sd of [-1, 1]) { x.beginPath(); x.moveTo(cx + sd * 78, cy - 45); x.lineTo(cx + sd * 22, cy - 30); x.lineTo(cx + sd * 26, cy - 8); x.lineTo(cx + sd * 76, cy - 20); x.closePath(); x.fill(); }
+    x.shadowBlur = 0; x.strokeStyle = '#7a5c0a'; x.lineWidth = 5; for (const dy of [62, 80, 98]) { x.beginPath(); x.moveTo(cx - 38, cy + dy); x.lineTo(cx + 38, cy + dy); x.stroke(); }
+  }
+  return `url(${c.toDataURL('image/jpeg', 0.82)})`;
+}
+const fan = $('fan'), BD = [10, 6, 3, 3, 6, 10], A0 = art(0), B0 = art(1);
+for (let i = 0; i < 5; i++) {
+  const s = document.createElement('div'); s.className = 'strip';
+  s.style.cssText = `--r:${(2 - i) * 7}deg;--a:${BD[i]}%;--b:${BD[i + 1]}%;--x:${i * 25}%;--d:${i * 0.12}s;--A:${A0};--B:${B0}`;
+  s.innerHTML = '<i class="a"></i><i class="b"></i>'; fan.appendChild(s);
+}
+setInterval(() => fan.classList.toggle('alt'), 3800);
+{ const c = document.createElement('canvas'); c.width = 900; c.height = 520; const x = c.getContext('2d');
+  x.fillStyle = '#080a10'; x.fillRect(0, 0, 900, 520); x.strokeStyle = 'rgba(255,255,255,.07)'; x.lineWidth = 2;
+  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 38; i++) { x.beginPath(); let px = rnd() * 900, py = rnd() * 520; x.moveTo(px, py); for (let k = 0; k < 4; k++) { px += (rnd() - 0.5) * 260; py += (rnd() - 0.5) * 160; x.lineTo(px, py); } x.stroke(); }
+  $('menu').style.backgroundImage = `radial-gradient(ellipse at 50% 38%,#0000 20%,#080a10dd 100%),url(${c.toDataURL('image/jpeg', 0.7)})`; }
+
+(function loop() { requestAnimationFrame(loop); const dt = Math.min(clock.getDelta(), 0.05); if (screen === 'menu' || screen === 'settings') return; step(dt); renderer.render(scene, cam); })();
+</script>
+</body>
+</html>
