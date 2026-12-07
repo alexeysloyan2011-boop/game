@@ -1,0 +1,114 @@
+name: Build keyboard
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: rkkr/simple-keyboard
+          ref: master
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Add clipboard history
+        run: |
+          cat > patch.py <<'EOF'
+          p = 'app/src/main/java/rkr/simplekeyboard/inputmethod/latin/LatinIME.java'
+          s = open(p, encoding='utf-8').read()
+
+          def sub(old, new):
+              global s
+              assert s.count(old) == 1, 'not found: ' + old
+              s = s.replace(old, new)
+
+          sub('return showInputMethodPicker();', 'return showClipboard();')
+          sub('super.onCreate();', 'super.onCreate();\nclipboard().addPrimaryClipChangedListener(mClipListener);')
+          sub('mSettings.onDestroy();', 'clipboard().removePrimaryClipChangedListener(mClipListener);\nmSettings.onDestroy();')
+
+          code = r'''
+          private final android.content.ClipboardManager.OnPrimaryClipChangedListener mClipListener = this::saveClip;
+
+          private android.content.ClipboardManager clipboard() {
+              return (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+          }
+
+          private boolean isPhoneLocked() {
+              return ((android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked();
+          }
+
+          private SharedPreferences clipPrefs() {
+              return getSharedPreferences("clips", Context.MODE_PRIVATE);
+          }
+
+          private java.util.ArrayList<String> loadClips() {
+              final java.util.ArrayList<String> list = new java.util.ArrayList<>();
+              try {
+                  final org.json.JSONArray a = new org.json.JSONArray(clipPrefs().getString("list", "[]"));
+                  for (int i = 0; i < a.length(); i++) list.add(a.getString(i));
+              } catch (org.json.JSONException e) {
+                  Log.w(TAG, e);
+              }
+              return list;
+          }
+
+          private void saveClip() {
+              if (isPhoneLocked()) return;
+              final android.content.ClipData clip = clipboard().getPrimaryClip();
+              if (clip == null || clip.getItemCount() == 0) return;
+              if (Build.VERSION.SDK_INT >= 24 && clip.getDescription().getExtras() != null
+                      && clip.getDescription().getExtras().getBoolean("android.content.extra.IS_SENSITIVE")) return;
+              final CharSequence text = clip.getItemAt(0).getText();
+              if (text == null || text.toString().trim().isEmpty() || text.length() > 5000) return;
+              final java.util.ArrayList<String> list = loadClips();
+              list.remove(text.toString());
+              list.add(0, text.toString());
+              while (list.size() > 20) list.remove(list.size() - 1);
+              clipPrefs().edit().putString("list", new org.json.JSONArray(list).toString()).apply();
+          }
+
+          private boolean showClipboard() {
+              final View keyboard = mKeyboardSwitcher.getMainKeyboardView();
+              if (keyboard == null || isShowingOptionDialog()) return false;
+              if (isPhoneLocked()) return showInputMethodPicker();
+              final java.util.ArrayList<String> list = loadClips();
+              final CharSequence[] labels = new CharSequence[list.size()];
+              for (int i = 0; i < labels.length; i++) {
+                  final String t = list.get(i).replace('\n', ' ');
+                  labels[i] = t.length() > 60 ? t.substring(0, 60) + "…" : t;
+              }
+              final AlertDialog.Builder b = new AlertDialog.Builder(this,
+                      android.R.style.Theme_DeviceDefault_Dialog_Alert);
+              b.setTitle("Буфер обмена");
+              if (list.isEmpty()) b.setMessage("Пока пусто. Скопируй что-нибудь.");
+              else b.setItems(labels, (d, i) -> onTextInput(list.get(i)));
+              b.setPositiveButton("Закрыть", null);
+              b.setNegativeButton("Очистить", (d, w) -> clipPrefs().edit().clear().apply());
+              b.setNeutralButton("Клавиатуры", (d, w) -> {
+                  d.dismiss();
+                  showInputMethodPicker();
+              });
+              mOptionsDialog = b.create();
+              final Window window = mOptionsDialog.getWindow();
+              final android.view.WindowManager.LayoutParams lp = window.getAttributes();
+              lp.token = keyboard.getWindowToken();
+              lp.type = android.view.WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+              window.setAttributes(lp);
+              window.addFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+              mOptionsDialog.show();
+              return true;
+          }
+          '''
+
+          anchor = 'public Locale getCurrentLayoutLocale() {'
+          sub(anchor, code + '\n' + anchor)
+          open(p, 'w', encoding='utf-8').write(s)
+          EOF
+          python3 patch.py
+      - name: Build APK
+        run: bash gradlew assembleDebug
+      - uses: actions/upload-artifact@v6
+        with:
+          name: keyboard
+          path: app/build/outputs/apk/debug/*.apk
