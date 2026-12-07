@@ -50,7 +50,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.7"
+          gradle-version: "9.6.0"
 
       - name: Clone rkkr/simple-keyboard
         run: |
@@ -180,6 +180,7 @@ jobs:
         run: |
           python3 - << 'PY'
           from pathlib import Path
+          import re
 
           matches = list(Path("upstream_kb").rglob("LatinIME.java"))
           if not matches:
@@ -340,7 +341,21 @@ jobs:
           if set_idx != -1:
               brace = text.find("{", set_idx)
               if brace != -1:
-                  text = text[:brace + 1] + "\n        View wrapped = attachToolbarLayout(view);" + text[brace + 1:]
+                  after_brace = brace + 1
+                  # Находим конец метода setInputView по балансу фигурных скобок
+                  depth = 1
+                  i = after_brace
+                  while i < len(text) and depth > 0:
+                      if text[i] == "{":
+                          depth += 1
+                      elif text[i] == "}":
+                          depth -= 1
+                      i += 1
+                  body = text[after_brace:i - 1]
+                  body = re.sub(r"\bsuper\.setInputView\s*\(\s*view\s*\)", "super.setInputView(wrapped)", body)
+                  body = re.sub(r"\bmInputView\s*=\s*view\b", "mInputView = wrapped", body)
+                  patched_body = "\n        View wrapped = attachToolbarLayout(view);" + body
+                  text = text[:after_brace] + patched_body + text[i - 1:]
 
           ins_idx = text.find("public void onComputeInsets(")
           if ins_idx != -1:
