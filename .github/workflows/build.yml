@@ -9,20 +9,45 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout user repo
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses safely
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls -la "$ANDROID_HOME" || true
+          SDKMANAGER=""
+          for candidate in \
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "$ANDROID_HOME/cmdline-tools/tools/bin/sdkmanager" \
+            "$ANDROID_HOME/tools/bin/sdkmanager"; do
+            if [ -x "$candidate" ]; then
+              SDKMANAGER="$candidate"
+              break
+            fi
+          done
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$ANDROID_HOME" -name "sdkmanager" -type f -executable 2>/dev/null | head -n 1 || true)
+          fi
+          if [ -n "$SDKMANAGER" ]; then
+            echo "Using sdkmanager: $SDKMANAGER"
+            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+          else
+            echo "sdkmanager not found, relying on preinstalled SDK"
+          fi
 
-      - name: Install Gradle (without gradle-wrapper.jar)
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
@@ -32,7 +57,7 @@ jobs:
           rm -rf upstream_kb
           git clone --depth 1 https://github.com/rkkr/simple-keyboard.git upstream_kb
 
-      - name: Create safe input_view layouts (base + v28) and dark colors
+      - name: Create dark input_view layouts (base + v28)
         run: |
           mkdir -p upstream_kb/app/src/main/res/layout
           mkdir -p upstream_kb/app/src/main/res/layout-v28
@@ -151,23 +176,18 @@ jobs:
           </LinearLayout>
           EOF
 
-      - name: Patch LatinIME.java safely via Python
+      - name: Patch LatinIME.java
         run: |
           python3 - << 'PY'
           from pathlib import Path
-          import re
 
-          latin_path = Path("upstream_kb/app/src/main/java/rkr/simplekeyboard/inputmethod/latin/LatinIME.java")
-          if not latin_path.exists():
-              matches = list(Path("upstream_kb").rglob("LatinIME.java"))
-              print("Found LatinIME candidates:", matches)
-              if not matches:
-                  raise SystemExit("LatinIME.java not found")
-              latin_path = matches[0]
+          matches = list(Path("upstream_kb").rglob("LatinIME.java"))
+          if not matches:
+              raise SystemExit("LatinIME.java not found")
+          path = matches[0]
+          text = path.read_text(encoding="utf-8")
 
-          src = latin_path.read_text(encoding="utf-8")
-
-          extra_imports = [
+          imports = [
               "import android.app.AlertDialog;",
               "import android.app.Dialog;",
               "import android.content.ClipboardManager;",
@@ -182,30 +202,29 @@ jobs:
               "import java.util.ArrayList;",
               "import java.util.List;",
           ]
-          pkg_match = re.search(r"package\s+[^;]+;\s*", src)
-          if pkg_match:
-              insert_imp_at = pkg_match.end()
-              to_add = [imp for imp in extra_imports if imp not in src]
-              if to_add:
-                  src = src[:insert_imp_at] + "\n" + "\n".join(to_add) + "\n" + src[insert_imp_at:]
+          missing_imp = [i for i in imports if i not in text]
+          if missing_imp and "package " in text:
+              semi = text.find(";", text.find("package "))
+              if semi != -1:
+                  text = text[:semi + 1] + "\n" + "\n".join(missing_imp) + "\n" + text[semi + 1:]
 
-          helper_block = """
-          private final ArrayDeque<String> mCustomClipHistory = new ArrayDeque<>();
-          private View mCustomToolbarView;
-          private boolean mCustomLangRu = true;
+          methods = """
+          private final ArrayDeque<String> mClip20 = new ArrayDeque<>();
+          private View mToolbarTopView;
+          private boolean mLangRu = true;
 
-          private void recordCustomClipboard() {
+          private void saveClip20() {
               try {
                   ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                   if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
                       CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
                       if (cs != null) {
-                          String text = cs.toString().trim();
-                          if (!text.isEmpty()) {
-                              mCustomClipHistory.remove(text);
-                              mCustomClipHistory.addFirst(text);
-                              while (mCustomClipHistory.size() > 20) {
-                                  mCustomClipHistory.removeLast();
+                          String s = cs.toString().trim();
+                          if (!s.isEmpty()) {
+                              mClip20.remove(s);
+                              mClip20.addFirst(s);
+                              while (mClip20.size() > 20) {
+                                  mClip20.removeLast();
                               }
                           }
                       }
@@ -214,36 +233,36 @@ jobs:
               }
           }
 
-          private void showCustomClipboardDialog() {
-              recordCustomClipboard();
-              List<String> items = new ArrayList<>(mCustomClipHistory);
-              if (items.isEmpty()) {
-                  items.add("(Буфер пока пуст)");
+          private void openClip20Dialog() {
+              saveClip20();
+              List<String> list = new ArrayList<>(mClip20);
+              if (list.isEmpty()) {
+                  list.add("(Буфер пуст)");
               }
-              final String[] arr = items.toArray(new String[0]);
-              AlertDialog.Builder builder = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
-              builder.setTitle("Буфер обмена (до 20)");
-              builder.setItems(arr, (dialog, which) -> {
-                  String chosen = arr[which];
-                  if (!"(Буфер пока пуст)".equals(chosen) && getCurrentInputConnection() != null) {
+              final String[] arr = list.toArray(new String[0]);
+              AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+              b.setTitle("Буфер (до 20)");
+              b.setItems(arr, (d, idx) -> {
+                  String chosen = arr[idx];
+                  if (!"(Буфер пуст)".equals(chosen) && getCurrentInputConnection() != null) {
                       getCurrentInputConnection().commitText(chosen, 1);
                   }
               });
-              builder.setNegativeButton("Закрыть", null);
-              Dialog dialog = builder.create();
-              if (dialog.getWindow() != null && mInputView != null && mInputView.getWindowToken() != null) {
-                  WindowManager.LayoutParams lp = dialog.getWindow().getAttributes();
+              b.setNegativeButton("Закрыть", null);
+              Dialog dlg = b.create();
+              if (dlg.getWindow() != null && mInputView != null && mInputView.getWindowToken() != null) {
+                  WindowManager.LayoutParams lp = dlg.getWindow().getAttributes();
                   lp.token = mInputView.getWindowToken();
                   lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
-                  dialog.getWindow().setAttributes(lp);
+                  dlg.getWindow().setAttributes(lp);
               }
-              dialog.show();
+              dlg.show();
           }
 
-          private void toggleCustomLanguage(Button langBtn) {
-              mCustomLangRu = !mCustomLangRu;
-              if (langBtn != null) {
-                  langBtn.setText(mCustomLangRu ? "Язык: РУС" : "Язык: АНГЛ");
+          private void switchRuEn(Button btn) {
+              mLangRu = !mLangRu;
+              if (btn != null) {
+                  btn.setText(mLangRu ? "Язык: РУС" : "Язык: АНГЛ");
               }
               try {
                   if (mKeyboardSwitcher != null) {
@@ -253,116 +272,93 @@ jobs:
               }
           }
 
-          private View wrapWithCustomToolbar(View originalView) {
-              if (originalView == null) {
+          private View attachToolbarLayout(View orig) {
+              if (orig == null) {
                   return null;
               }
               try {
-                  ViewGroup parent = (ViewGroup) originalView.getParent();
-                  if (parent != null) {
-                      parent.removeView(originalView);
+                  if (orig.getParent() instanceof ViewGroup) {
+                      ((ViewGroup) orig.getParent()).removeView(orig);
                   }
                   int layoutId = getResources().getIdentifier("input_view", "layout", getPackageName());
                   if (layoutId == 0) {
-                      return originalView;
+                      return orig;
                   }
-                  View wrapper = LayoutInflater.from(this).inflate(layoutId, null, false);
-                  if (wrapper == null) {
-                      return originalView;
-                  }
+                  View root = LayoutInflater.from(this).inflate(layoutId, null, false);
                   int slotId = getResources().getIdentifier("custom_keyboard_slot", "id", getPackageName());
-                  FrameLayout slot = slotId != 0 ? wrapper.findViewById(slotId) : null;
+                  FrameLayout slot = slotId != 0 ? root.findViewById(slotId) : null;
                   if (slot == null) {
-                      return originalView;
+                      return orig;
                   }
-                  slot.addView(originalView, new FrameLayout.LayoutParams(
+                  slot.addView(orig, new FrameLayout.LayoutParams(
                           ViewGroup.LayoutParams.MATCH_PARENT,
                           ViewGroup.LayoutParams.WRAP_CONTENT
                   ));
                   int tbId = getResources().getIdentifier("custom_top_toolbar", "id", getPackageName());
-                  mCustomToolbarView = tbId != 0 ? wrapper.findViewById(tbId) : null;
+                  mToolbarTopView = tbId != 0 ? root.findViewById(tbId) : null;
 
                   int clipId = getResources().getIdentifier("btn_clipboard_20", "id", getPackageName());
-                  Button clipBtn = clipId != 0 ? wrapper.findViewById(clipId) : null;
+                  Button clipBtn = clipId != 0 ? root.findViewById(clipId) : null;
                   if (clipBtn != null) {
-                      clipBtn.setOnClickListener(v -> showCustomClipboardDialog());
+                      clipBtn.setOnClickListener(v -> openClip20Dialog());
                   }
 
                   int langId = getResources().getIdentifier("btn_switch_lang", "id", getPackageName());
-                  Button langBtn = langId != 0 ? wrapper.findViewById(langId) : null;
+                  Button langBtn = langId != 0 ? root.findViewById(langId) : null;
                   if (langBtn != null) {
-                      langBtn.setOnClickListener(v -> toggleCustomLanguage(langBtn));
+                      langBtn.setOnClickListener(v -> switchRuEn(langBtn));
                   }
-                  return wrapper;
-              } catch (Throwable t) {
-                  return originalView;
+                  return root;
+              } catch (Throwable ignored) {
+                  return orig;
               }
           }
 
-          private int getCustomToolbarHeight() {
-              if (mCustomToolbarView != null && mCustomToolbarView.getVisibility() == View.VISIBLE) {
-                  int h = mCustomToolbarView.getHeight();
+          private int toolbarTopHeight() {
+              if (mToolbarTopView != null && mToolbarTopView.getVisibility() == View.VISIBLE) {
+                  int h = mToolbarTopView.getHeight();
                   if (h > 0) {
                       return h;
                   }
-                  mCustomToolbarView.measure(
+                  mToolbarTopView.measure(
                           View.MeasureSpec.makeMeasureSpec(getResources().getDisplayMetrics().widthPixels, View.MeasureSpec.EXACTLY),
                           View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
                   );
-                  return mCustomToolbarView.getMeasuredHeight();
+                  return mToolbarTopView.getMeasuredHeight();
               }
               return 0;
           }
           """
 
-          class_match = re.search(r"public\s+class\s+LatinIME\b[^{]*\{", src)
-          if class_match:
-              pos = class_match.end()
-              src = src[:pos] + "\n" + helper_block + "\n" + src[pos:]
-              print("Inserted helper block.")
-          else:
-              print("WARN: Could not find LatinIME class declaration.")
+          cls_idx = text.find("public class LatinIME")
+          if cls_idx != -1:
+              brace = text.find("{", cls_idx)
+              if brace != -1:
+                  text = text[:brace + 1] + "\n" + methods + "\n" + text[brace + 1:]
 
-          # Безопасная вставка в setInputView(final View view)
-          m_set = re.search(r"public\s+void\s+setInputView\s*\(\s*final\s+View\s+view\s*\)\s*\{", src)
-          if m_set:
-              pos = m_set.end()
-              src = src[:pos] + "\n        View wrappedView = wrapWithCustomToolbar(view);" + src[pos:]
-              # Заменяем первое использование view внутри метода setInputView на wrappedView
-              tail = src[pos + len("\n        View wrappedView = wrapWithCustomToolbar(view);"):]
-              tail = re.sub(r"\bsuper\.setInputView\s*\(\s*view\s*\)", "super.setInputView(wrappedView)", tail, count=1)
-              tail = re.sub(r"\bmInputView\s*=\s*view\b", "mInputView = wrappedView", tail, count=1)
-              src = src[:pos + len("\n        View wrappedView = wrapWithCustomToolbar(view);")] + tail
-              print("Patched setInputView.")
-          else:
-              print("WARN: setInputView(final View view) not found.")
+          set_idx = text.find("public void setInputView(")
+          if set_idx != -1:
+              brace = text.find("{", set_idx)
+              if brace != -1:
+                  text = text[:brace + 1] + "\n        View wrapped = attachToolbarLayout(view);" + text[brace + 1:]
 
-          # Безопасная вставка в onComputeInsets
-          m_ins = re.search(r"public\s+void\s+onComputeInsets\s*\(\s*final\s+Insets\s+outInsets\s*\)\s*\{", src)
-          if m_ins:
-              pos = m_ins.end()
-              add_ins = """
-              int tbH = getCustomToolbarHeight();
-              if (tbH > 0) {
-                  outInsets.contentTopInsets += tbH;
-                  outInsets.visibleTopInsets += tbH;
-              }
-              """
-              src = src[:pos] + "\n" + add_ins + "\n" + src[pos:]
-              print("Patched onComputeInsets.")
-          else:
-              print("WARN: onComputeInsets not found.")
+          ins_idx = text.find("public void onComputeInsets(")
+          if ins_idx != -1:
+              brace = text.find("{", ins_idx)
+              if brace != -1:
+                  add_h = "\n        int th = toolbarTopHeight();\n        if (th > 0) { outInsets.contentTopInsets += th; outInsets.visibleTopInsets += th; }\n"
+                  text = text[:brace + 1] + add_h + text[brace + 1:]
 
-          latin_path.write_text(src, encoding="utf-8")
-          print("Done patching LatinIME.java")
+          path.write_text(text, encoding="utf-8")
+          print("Patched:", path)
           PY
 
-      - name: Build debug APK with Gradle
+      - name: Assemble debug APK
         run: |
           cd upstream_kb
-          gradle assembleDebug --no-daemon --stacktrace
+          gradle assembleDebug --no-daemon
 
-      - name: Upload APK artifact
+      - name: Upload APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
