@@ -25,8 +25,6 @@ jobs:
 
       - name: Accept Android SDK licenses safely
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls -la "$ANDROID_HOME" || true
           SDKMANAGER=""
           for candidate in \
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
@@ -38,13 +36,12 @@ jobs:
             fi
           done
           if [ -z "$SDKMANAGER" ]; then
-            SDKMANAGER=$(find "$ANDROID_HOME" -name "sdkmanager" -type f -executable 2>/dev/null | head -n 1 || true)
+            SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f -executable 2>/dev/null | head -n 1 || true)
           fi
           if [ -n "$SDKMANAGER" ]; then
-            echo "Using sdkmanager: $SDKMANAGER"
             yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
           else
-            echo "sdkmanager not found, relying on preinstalled SDK"
+            echo "sdkmanager not found; relying on the preinstalled SDK"
           fi
 
       - name: Set up Gradle
@@ -57,11 +54,9 @@ jobs:
           rm -rf upstream_kb
           git clone --depth 1 https://github.com/rkkr/simple-keyboard.git upstream_kb
 
-      - name: Create dark input_view layouts (base + v28)
+      - name: Create dark toolbar layout
         run: |
-          mkdir -p upstream_kb/app/src/main/res/layout
-          mkdir -p upstream_kb/app/src/main/res/layout-v28
-          mkdir -p upstream_kb/app/src/main/res/values
+          mkdir -p upstream_kb/app/src/main/res/layout upstream_kb/app/src/main/res/layout-v28 upstream_kb/app/src/main/res/values
 
           cat << 'EOF' > upstream_kb/app/src/main/res/values/custom_kb_colors.xml
           <?xml version="1.0" encoding="utf-8"?>
@@ -73,7 +68,7 @@ jobs:
           </resources>
           EOF
 
-          cat << 'EOF' > upstream_kb/app/src/main/res/layout/input_view.xml
+          cat << 'EOF' > upstream_kb/app/src/main/res/layout/custom_toolbar_wrapper.xml
           <?xml version="1.0" encoding="utf-8"?>
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:id="@+id/custom_root_container"
@@ -81,7 +76,6 @@ jobs:
               android:layout_height="wrap_content"
               android:orientation="vertical"
               android:background="@color/kb_pure_black">
-
               <LinearLayout
                   android:id="@+id/custom_top_toolbar"
                   android:layout_width="match_parent"
@@ -91,7 +85,6 @@ jobs:
                   android:paddingStart="8dp"
                   android:paddingEnd="8dp"
                   android:background="@color/kb_panel_dark">
-
                   <Button
                       android:id="@+id/btn_clipboard_20"
                       android:layout_width="0dp"
@@ -102,7 +95,6 @@ jobs:
                       android:textColor="@color/kb_text_white"
                       android:textSize="13sp"
                       android:background="@color/kb_btn_dark" />
-
                   <Button
                       android:id="@+id/btn_switch_lang"
                       android:layout_width="0dp"
@@ -114,17 +106,15 @@ jobs:
                       android:textSize="13sp"
                       android:background="@color/kb_btn_dark" />
               </LinearLayout>
-
               <FrameLayout
                   android:id="@+id/custom_keyboard_slot"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:background="@color/kb_pure_black" />
-
           </LinearLayout>
           EOF
 
-          cat << 'EOF' > upstream_kb/app/src/main/res/layout-v28/input_view.xml
+          cat << 'EOF' > upstream_kb/app/src/main/res/layout-v28/custom_toolbar_wrapper.xml
           <?xml version="1.0" encoding="utf-8"?>
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:id="@+id/custom_root_container"
@@ -133,7 +123,6 @@ jobs:
               android:orientation="vertical"
               android:paddingTop="2dp"
               android:background="@color/kb_pure_black">
-
               <LinearLayout
                   android:id="@+id/custom_top_toolbar"
                   android:layout_width="match_parent"
@@ -143,7 +132,6 @@ jobs:
                   android:paddingStart="10dp"
                   android:paddingEnd="10dp"
                   android:background="@color/kb_panel_dark">
-
                   <Button
                       android:id="@+id/btn_clipboard_20"
                       android:layout_width="0dp"
@@ -154,7 +142,6 @@ jobs:
                       android:textColor="@color/kb_text_white"
                       android:textSize="13sp"
                       android:background="@color/kb_btn_dark" />
-
                   <Button
                       android:id="@+id/btn_switch_lang"
                       android:layout_width="0dp"
@@ -166,13 +153,11 @@ jobs:
                       android:textSize="13sp"
                       android:background="@color/kb_btn_dark" />
               </LinearLayout>
-
               <FrameLayout
                   android:id="@+id/custom_keyboard_slot"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:background="@color/kb_pure_black" />
-
           </LinearLayout>
           EOF
 
@@ -183,8 +168,8 @@ jobs:
           import re
 
           matches = list(Path("upstream_kb").rglob("LatinIME.java"))
-          if not matches:
-              raise SystemExit("LatinIME.java not found")
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one LatinIME.java, found {len(matches)}")
           path = matches[0]
           text = path.read_text(encoding="utf-8")
 
@@ -203,30 +188,30 @@ jobs:
               "import java.util.ArrayList;",
               "import java.util.List;",
           ]
-          missing_imp = [i for i in imports if i not in text]
-          if missing_imp and "package " in text:
-              semi = text.find(";", text.find("package "))
-              if semi != -1:
-                  text = text[:semi + 1] + "\n" + "\n".join(missing_imp) + "\n" + text[semi + 1:]
+          missing = [line for line in imports if line not in text]
+          package_match = re.search(r"^package .*?;", text, re.MULTILINE)
+          if missing and not package_match:
+              raise SystemExit("Could not find Java package declaration")
+          if missing:
+              pos = package_match.end()
+              text = text[:pos] + "\n\n" + "\n".join(missing) + text[pos:]
 
-          methods = """
+          methods = r'''
           private final ArrayDeque<String> mClip20 = new ArrayDeque<>();
-          private View mToolbarTopView;
           private boolean mLangRu = true;
 
           private void saveClip20() {
               try {
                   ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                  if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
-                      CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
-                      if (cs != null) {
-                          String s = cs.toString().trim();
-                          if (!s.isEmpty()) {
-                              mClip20.remove(s);
-                              mClip20.addFirst(s);
-                              while (mClip20.size() > 20) {
-                                  mClip20.removeLast();
-                              }
+                  if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null
+                          && cm.getPrimaryClip().getItemCount() > 0) {
+                      CharSequence value = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                      if (value != null) {
+                          String clip = value.toString().trim();
+                          if (!clip.isEmpty()) {
+                              mClip20.remove(clip);
+                              mClip20.addFirst(clip);
+                              while (mClip20.size() > 20) mClip20.removeLast();
                           }
                       }
                   }
@@ -236,133 +221,84 @@ jobs:
 
           private void openClip20Dialog() {
               saveClip20();
-              List<String> list = new ArrayList<>(mClip20);
-              if (list.isEmpty()) {
-                  list.add("(Буфер пуст)");
-              }
-              final String[] arr = list.toArray(new String[0]);
-              AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
-              b.setTitle("Буфер (до 20)");
-              b.setItems(arr, (d, idx) -> {
-                  String chosen = arr[idx];
-                  if (!"(Буфер пуст)".equals(chosen) && getCurrentInputConnection() != null) {
-                      getCurrentInputConnection().commitText(chosen, 1);
+              List<String> clips = new ArrayList<>(mClip20);
+              if (clips.isEmpty()) clips.add("(Буфер пуст)");
+              final String[] items = clips.toArray(new String[0]);
+              AlertDialog.Builder builder = new AlertDialog.Builder(
+                      this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+              builder.setTitle("Буфер (до 20)");
+              builder.setItems(items, (dialog, index) -> {
+                  String selected = items[index];
+                  if (!"(Буфер пуст)".equals(selected) && getCurrentInputConnection() != null) {
+                      getCurrentInputConnection().commitText(selected, 1);
                   }
               });
-              b.setNegativeButton("Закрыть", null);
-              Dialog dlg = b.create();
-              if (dlg.getWindow() != null && mInputView != null && mInputView.getWindowToken() != null) {
-                  WindowManager.LayoutParams lp = dlg.getWindow().getAttributes();
-                  lp.token = mInputView.getWindowToken();
-                  lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
-                  dlg.getWindow().setAttributes(lp);
+              builder.setNegativeButton("Закрыть", null);
+              Dialog dialog = builder.create();
+              if (dialog.getWindow() != null && mInputView != null
+                      && mInputView.getWindowToken() != null) {
+                  WindowManager.LayoutParams params = dialog.getWindow().getAttributes();
+                  params.token = mInputView.getWindowToken();
+                  params.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+                  dialog.getWindow().setAttributes(params);
               }
-              dlg.show();
+              dialog.show();
           }
 
-          private void switchRuEn(Button btn) {
+          private void switchRuEn(Button button) {
               mLangRu = !mLangRu;
-              if (btn != null) {
-                  btn.setText(mLangRu ? "Язык: РУС" : "Язык: АНГЛ");
-              }
-              try {
-                  if (mKeyboardSwitcher != null) {
-                      mKeyboardSwitcher.switchToNextSubtype();
-                  }
-              } catch (Throwable ignored) {
-              }
+              if (button != null) button.setText(mLangRu ? "Язык: РУС" : "Язык: АНГЛ");
+              switchToNextSubtype();
           }
 
-          private View attachToolbarLayout(View orig) {
-              if (orig == null) {
-                  return null;
-              }
-              try {
-                  if (orig.getParent() instanceof ViewGroup) {
-                      ((ViewGroup) orig.getParent()).removeView(orig);
-                  }
-                  int layoutId = getResources().getIdentifier("input_view", "layout", getPackageName());
-                  if (layoutId == 0) {
-                      return orig;
-                  }
-                  View root = LayoutInflater.from(this).inflate(layoutId, null, false);
-                  int slotId = getResources().getIdentifier("custom_keyboard_slot", "id", getPackageName());
-                  FrameLayout slot = slotId != 0 ? root.findViewById(slotId) : null;
-                  if (slot == null) {
-                      return orig;
-                  }
-                  slot.addView(orig, new FrameLayout.LayoutParams(
-                          ViewGroup.LayoutParams.MATCH_PARENT,
-                          ViewGroup.LayoutParams.WRAP_CONTENT
-                  ));
-                  int tbId = getResources().getIdentifier("custom_top_toolbar", "id", getPackageName());
-                  mToolbarTopView = tbId != 0 ? root.findViewById(tbId) : null;
+          private View attachToolbarLayout(View original) {
+              if (original == null) return null;
+              int layoutId = getResources().getIdentifier(
+                      "custom_toolbar_wrapper", "layout", getPackageName());
+              if (layoutId == 0) return original;
 
-                  int clipId = getResources().getIdentifier("btn_clipboard_20", "id", getPackageName());
-                  Button clipBtn = clipId != 0 ? root.findViewById(clipId) : null;
-                  if (clipBtn != null) {
-                      clipBtn.setOnClickListener(v -> openClip20Dialog());
-                  }
+              View root = LayoutInflater.from(this).inflate(layoutId, null, false);
+              int slotId = getResources().getIdentifier(
+                      "custom_keyboard_slot", "id", getPackageName());
+              FrameLayout slot = slotId != 0 ? root.findViewById(slotId) : null;
+              if (slot == null) return original;
 
-                  int langId = getResources().getIdentifier("btn_switch_lang", "id", getPackageName());
-                  Button langBtn = langId != 0 ? root.findViewById(langId) : null;
-                  if (langBtn != null) {
-                      langBtn.setOnClickListener(v -> switchRuEn(langBtn));
-                  }
-                  return root;
-              } catch (Throwable ignored) {
-                  return orig;
+              if (original.getParent() instanceof ViewGroup) {
+                  ((ViewGroup) original.getParent()).removeView(original);
               }
+              slot.addView(original, new FrameLayout.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT,
+                      ViewGroup.LayoutParams.WRAP_CONTENT));
+
+              int clipId = getResources().getIdentifier("btn_clipboard_20", "id", getPackageName());
+              Button clipButton = clipId != 0 ? root.findViewById(clipId) : null;
+              if (clipButton != null) clipButton.setOnClickListener(v -> openClip20Dialog());
+
+              int langId = getResources().getIdentifier("btn_switch_lang", "id", getPackageName());
+              Button langButton = langId != 0 ? root.findViewById(langId) : null;
+              if (langButton != null) langButton.setOnClickListener(v -> switchRuEn(langButton));
+              return root;
           }
+          '''
 
-          private int toolbarTopHeight() {
-              if (mToolbarTopView != null && mToolbarTopView.getVisibility() == View.VISIBLE) {
-                  int h = mToolbarTopView.getHeight();
-                  if (h > 0) {
-                      return h;
-                  }
-                  mToolbarTopView.measure(
-                          View.MeasureSpec.makeMeasureSpec(getResources().getDisplayMetrics().widthPixels, View.MeasureSpec.EXACTLY),
-                          View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-                  );
-                  return mToolbarTopView.getMeasuredHeight();
-              }
-              return 0;
-          }
-          """
+          class_match = re.search(r"public class LatinIME\b[^\{]*\{", text)
+          if not class_match:
+              raise SystemExit("Could not locate LatinIME class declaration")
+          text = text[:class_match.end()] + methods + text[class_match.end():]
 
-          cls_idx = text.find("public class LatinIME")
-          if cls_idx != -1:
-              brace = text.find("{", cls_idx)
-              if brace != -1:
-                  text = text[:brace + 1] + "\n" + methods + "\n" + text[brace + 1:]
-
-          set_idx = text.find("public void setInputView(")
-          if set_idx != -1:
-              brace = text.find("{", set_idx)
-              if brace != -1:
-                  after_brace = brace + 1
-                  # Находим конец метода setInputView по балансу фигурных скобок
-                  depth = 1
-                  i = after_brace
-                  while i < len(text) and depth > 0:
-                      if text[i] == "{":
-                          depth += 1
-                      elif text[i] == "}":
-                          depth -= 1
-                      i += 1
-                  body = text[after_brace:i - 1]
-                  body = re.sub(r"\bsuper\.setInputView\s*\(\s*view\s*\)", "super.setInputView(wrapped)", body)
-                  body = re.sub(r"\bmInputView\s*=\s*view\b", "mInputView = wrapped", body)
-                  patched_body = "\n        View wrapped = attachToolbarLayout(view);" + body
-                  text = text[:after_brace] + patched_body + text[i - 1:]
-
-          ins_idx = text.find("public void onComputeInsets(")
-          if ins_idx != -1:
-              brace = text.find("{", ins_idx)
-              if brace != -1:
-                  add_h = "\n        int th = toolbarTopHeight();\n        if (th > 0) { outInsets.contentTopInsets += th; outInsets.visibleTopInsets += th; }\n"
-                  text = text[:brace + 1] + add_h + text[brace + 1:]
+          pattern = re.compile(r"@Override\s+public void setInputView\(final View view\)\s*\{.*?\n\s*\}", re.DOTALL)
+          replacement = '''@Override
+              public void setInputView(final View view) {
+                  final View wrapped = attachToolbarLayout(view);
+                  final View inputView = wrapped != null ? wrapped : view;
+                  super.setInputView(inputView);
+                  mInputView = inputView;
+                  updateSoftInputWindowLayoutParameters();
+                  inputView.requestApplyInsets();
+              }'''
+          text, count = pattern.subn(lambda _: replacement, text, count=1)
+          if count != 1:
+              raise SystemExit("Could not replace LatinIME.setInputView")
 
           path.write_text(text, encoding="utf-8")
           print("Patched:", path)
