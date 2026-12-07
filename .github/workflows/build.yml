@@ -1,163 +1,352 @@
-name: Build keyboard
-on: [push, workflow_dispatch]
+name: Build Offline Keyboard APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v5
-        with:
-          repository: rkkr/simple-keyboard
-          ref: master
-      - uses: actions/setup-java@v5
+      - name: Checkout user repo
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-      - name: Add clipboard and toolbar
-        run: |
-          cat > patch.py <<'EOF'
-          p = 'app/src/main/java/rkr/simplekeyboard/inputmethod/latin/LatinIME.java'
-          s = open(p, encoding='utf-8').read()
+          java-version: "17"
 
-          def sub(old, new):
-              global s
-              assert s.count(old) == 1, 'not found: ' + old
-              s = s.replace(old, new)
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-          sub('super.setInputView(view);', 'super.setInputView(view);\naddToolbar();')
-          sub('final int visibleTopY = inputHeight - visibleKeyboardView.getHeight();',
-              'final int visibleTopY = toolbarTop(inputHeight - visibleKeyboardView.getHeight());')
-          sub('super.onCreate();', 'super.onCreate();\nclipboard().addPrimaryClipChangedListener(mClipListener);')
-          sub('mSettings.onDestroy();', 'clipboard().removePrimaryClipChangedListener(mClipListener);\nmSettings.onDestroy();')
-
-          code = r'''
-          private final android.content.ClipboardManager.OnPrimaryClipChangedListener mClipListener = this::saveClip;
-
-          private android.content.ClipboardManager clipboard() {
-              return (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-          }
-
-          private boolean isPhoneLocked() {
-              return ((android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked();
-          }
-
-          private SharedPreferences clipPrefs() {
-              return getSharedPreferences("clips", Context.MODE_PRIVATE);
-          }
-
-          private java.util.ArrayList<String> loadClips() {
-              final java.util.ArrayList<String> list = new java.util.ArrayList<>();
-              try {
-                  final org.json.JSONArray a = new org.json.JSONArray(clipPrefs().getString("list", "[]"));
-                  for (int i = 0; i < a.length(); i++) list.add(a.getString(i));
-              } catch (org.json.JSONException e) {
-                  Log.w(TAG, e);
-              }
-              return list;
-          }
-
-          private void saveClip() {
-              if (isPhoneLocked()) return;
-              final android.content.ClipData clip = clipboard().getPrimaryClip();
-              if (clip == null || clip.getItemCount() == 0) return;
-              if (Build.VERSION.SDK_INT >= 24 && clip.getDescription().getExtras() != null
-                      && clip.getDescription().getExtras().getBoolean("android.content.extra.IS_SENSITIVE")) return;
-              final CharSequence text = clip.getItemAt(0).getText();
-              if (text == null || text.toString().trim().isEmpty() || text.length() > 5000) return;
-              final java.util.ArrayList<String> list = loadClips();
-              list.remove(text.toString());
-              list.add(0, text.toString());
-              while (list.size() > 20) list.remove(list.size() - 1);
-              clipPrefs().edit().putString("list", new org.json.JSONArray(list).toString()).apply();
-          }
-
-          private View mToolbar;
-
-          private void addToolbar() {
-              final View kv = mKeyboardSwitcher.getMainKeyboardView();
-              if (kv == null || !(kv.getParent() instanceof android.view.ViewGroup)) return;
-              final android.view.ViewGroup parent = (android.view.ViewGroup) kv.getParent();
-              if ("toolbar_box".equals(parent.getTag())) return;
-              final int index = parent.indexOfChild(kv);
-              final LayoutParams params = kv.getLayoutParams();
-              parent.removeView(kv);
-
-              final android.widget.LinearLayout bar = new android.widget.LinearLayout(this);
-              bar.setBackgroundColor(0xFF000000);
-              final android.widget.TextView clips = toolbarButton("📋 Буфер");
-              clips.setOnClickListener(v -> showClipboard());
-              final android.widget.TextView language = toolbarButton("🌐 Язык");
-              language.setOnClickListener(v -> mRichImm.switchToNextInputMethod(
-                      getWindow().getWindow().getAttributes().token, true));
-              language.setOnLongClickListener(v -> showInputMethodPicker());
-              bar.addView(clips, new android.widget.LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
-              bar.addView(language, new android.widget.LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
-
-              final android.widget.LinearLayout box = new android.widget.LinearLayout(this);
-              box.setTag("toolbar_box");
-              box.setOrientation(android.widget.LinearLayout.VERTICAL);
-              final int height = Math.round(40 * getResources().getDisplayMetrics().density);
-              box.addView(bar, new android.widget.LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, height));
-              box.addView(kv, new android.widget.LinearLayout.LayoutParams(
-                      LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-              parent.addView(box, index, params);
-              mToolbar = bar;
-          }
-
-          private android.widget.TextView toolbarButton(final String label) {
-              final android.widget.TextView t = new android.widget.TextView(this);
-              t.setText(label);
-              t.setTextColor(0xFFFFFFFF);
-              t.setTextSize(15);
-              t.setGravity(Gravity.CENTER);
-              return t;
-          }
-
-          private int toolbarTop(final int fallback) {
-              if (mToolbar == null || !mToolbar.isShown()) return fallback;
-              final int[] position = new int[2];
-              mToolbar.getLocationInWindow(position);
-              return Math.min(position[1], fallback);
-          }
-
-          private void showClipboard() {
-              final View keyboard = mKeyboardSwitcher.getMainKeyboardView();
-              if (keyboard == null || isShowingOptionDialog() || isPhoneLocked()) return;
-              final java.util.ArrayList<String> list = loadClips();
-              final CharSequence[] labels = new CharSequence[list.size()];
-              for (int i = 0; i < labels.length; i++) {
-                  final String t = list.get(i).replace('\n', ' ');
-                  labels[i] = t.length() > 60 ? t.substring(0, 60) + "…" : t;
-              }
-              final AlertDialog.Builder b = new AlertDialog.Builder(this,
-                      android.R.style.Theme_DeviceDefault_Dialog_Alert);
-              b.setTitle("Буфер обмена");
-              if (list.isEmpty()) b.setMessage("Пока пусто. Скопируй что-нибудь.");
-              else b.setItems(labels, (d, i) -> onTextInput(list.get(i)));
-              b.setPositiveButton("Закрыть", null);
-              b.setNegativeButton("Очистить", (d, w) -> clipPrefs().edit().clear().apply());
-              mOptionsDialog = b.create();
-              final Window window = mOptionsDialog.getWindow();
-              final android.view.WindowManager.LayoutParams lp = window.getAttributes();
-              lp.token = keyboard.getWindowToken();
-              lp.type = android.view.WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
-              window.setAttributes(lp);
-              window.addFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
-              mOptionsDialog.show();
-          }
-          '''
-
-          anchor = 'public Locale getCurrentLayoutLocale() {'
-          sub(anchor, code + '\n' + anchor)
-          open(p, 'w', encoding='utf-8').write(s)
-          EOF
-          python3 patch.py
-      - name: Build APK
-        run: |
-          url=$(grep distributionUrl gradle/wrapper/gradle-wrapper.properties | cut -d= -f2 | tr -d '\\\r')
-          wget -qO g.zip "$url"
-          unzip -q g.zip
-          ./gradle-*/bin/gradle assembleDebug
-      - uses: actions/upload-artifact@v6
+      - name: Install Gradle (without gradle-wrapper.jar)
+        uses: gradle/actions/setup-gradle@v4
         with:
-          name: keyboard
-          path: app/build/outputs/apk/debug/*.apk
+          gradle-version: "8.7"
+
+      - name: Clone rkkr/simple-keyboard
+        run: |
+          rm -rf upstream_kb
+          git clone --depth 1 https://github.com/rkkr/simple-keyboard.git upstream_kb
+
+      - name: Create safe input_view layouts (base + v28) and dark colors
+        run: |
+          mkdir -p upstream_kb/app/src/main/res/layout
+          mkdir -p upstream_kb/app/src/main/res/layout-v28
+          mkdir -p upstream_kb/app/src/main/res/values
+
+          cat << 'EOF' > upstream_kb/app/src/main/res/values/custom_kb_colors.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="kb_pure_black">#000000</color>
+              <color name="kb_panel_dark">#121212</color>
+              <color name="kb_btn_dark">#222222</color>
+              <color name="kb_text_white">#FFFFFF</color>
+              <color name="kb_border_gray">#333333</color>
+          </resources>
+          EOF
+
+          cat << 'EOF' > upstream_kb/app/src/main/res/layout/input_view.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/custom_root_container"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:orientation="vertical"
+              android:background="@color/kb_pure_black">
+
+              <LinearLayout
+                  android:id="@+id/custom_top_toolbar"
+                  android:layout_width="match_parent"
+                  android:layout_height="42dp"
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical"
+                  android:paddingStart="8dp"
+                  android:paddingEnd="8dp"
+                  android:background="@color/kb_panel_dark">
+
+                  <Button
+                      android:id="@+id/btn_clipboard_20"
+                      android:layout_width="0dp"
+                      android:layout_height="34dp"
+                      android:layout_weight="1"
+                      android:layout_marginEnd="6dp"
+                      android:text="Буфер"
+                      android:textColor="@color/kb_text_white"
+                      android:textSize="13sp"
+                      android:background="@color/kb_btn_dark" />
+
+                  <Button
+                      android:id="@+id/btn_switch_lang"
+                      android:layout_width="0dp"
+                      android:layout_height="34dp"
+                      android:layout_weight="1"
+                      android:layout_marginStart="6dp"
+                      android:text="Язык: РУС/АНГЛ"
+                      android:textColor="@color/kb_text_white"
+                      android:textSize="13sp"
+                      android:background="@color/kb_btn_dark" />
+              </LinearLayout>
+
+              <FrameLayout
+                  android:id="@+id/custom_keyboard_slot"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:background="@color/kb_pure_black" />
+
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > upstream_kb/app/src/main/res/layout-v28/input_view.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/custom_root_container"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:orientation="vertical"
+              android:paddingTop="2dp"
+              android:background="@color/kb_pure_black">
+
+              <LinearLayout
+                  android:id="@+id/custom_top_toolbar"
+                  android:layout_width="match_parent"
+                  android:layout_height="44dp"
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical"
+                  android:paddingStart="10dp"
+                  android:paddingEnd="10dp"
+                  android:background="@color/kb_panel_dark">
+
+                  <Button
+                      android:id="@+id/btn_clipboard_20"
+                      android:layout_width="0dp"
+                      android:layout_height="36dp"
+                      android:layout_weight="1"
+                      android:layout_marginEnd="6dp"
+                      android:text="Буфер"
+                      android:textColor="@color/kb_text_white"
+                      android:textSize="13sp"
+                      android:background="@color/kb_btn_dark" />
+
+                  <Button
+                      android:id="@+id/btn_switch_lang"
+                      android:layout_width="0dp"
+                      android:layout_height="36dp"
+                      android:layout_weight="1"
+                      android:layout_marginStart="6dp"
+                      android:text="Язык: РУС/АНГЛ"
+                      android:textColor="@color/kb_text_white"
+                      android:textSize="13sp"
+                      android:background="@color/kb_btn_dark" />
+              </LinearLayout>
+
+              <FrameLayout
+                  android:id="@+id/custom_keyboard_slot"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:background="@color/kb_pure_black" />
+
+          </LinearLayout>
+          EOF
+
+      - name: Patch LatinIME.java safely via Python
+        run: |
+          python3 - << 'PY'
+          from pathlib import Path
+          import re
+
+          latin_path = Path("upstream_kb/app/src/main/java/rkr/simplekeyboard/inputmethod/latin/LatinIME.java")
+          assert latin_path.exists(), f"LatinIME.java not found at {latin_path}"
+          src = latin_path.read_text(encoding="utf-8")
+
+          # 1. Добавляем нужные импорты, если их ещё нет
+          extra_imports = [
+              "import android.app.AlertDialog;",
+              "import android.content.ClipboardManager;",
+              "import android.content.ClipData;",
+              "import android.content.Context;",
+              "import android.graphics.Color;",
+              "import android.view.LayoutInflater;",
+              "import android.view.View;",
+              "import android.view.ViewGroup;",
+              "import android.widget.Button;",
+              "import android.widget.FrameLayout;",
+              "import java.util.ArrayDeque;",
+              "import java.util.ArrayList;",
+              "import java.util.List;",
+              "import java.util.Locale;",
+          ]
+          for imp in extra_imports:
+              if imp not in src:
+                  src = re.sub(r"(package\s+[^;]+;\s*)", r"\1\n" + imp + "\n", src, count=1)
+
+          # 2. Вспомогательные поля и методы внутри класса LatinIME
+          helper_block = """
+          private final ArrayDeque<String> mCustomClipHistory = new ArrayDeque<>();
+          private View mCustomToolbarView;
+          private boolean mCustomLangRu = true;
+
+          private void recordCustomClipboard() {
+              try {
+                  ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                  if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
+                      CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                      if (cs != null) {
+                          String text = cs.toString().trim();
+                          if (!text.isEmpty()) {
+                              mCustomClipHistory.remove(text);
+                              mCustomClipHistory.addFirst(text);
+                              while (mCustomClipHistory.size() > 20) {
+                                  mCustomClipHistory.removeLast();
+                              }
+                          }
+                      }
+                  }
+              } catch (Throwable ignored) {
+              }
+          }
+
+          private void showCustomClipboardDialog() {
+              recordCustomClipboard();
+              List<String> items = new ArrayList<>(mCustomClipHistory);
+              if (items.isEmpty()) {
+                  items.add("(Буфер пока пуст)");
+              }
+              String[] arr = items.toArray(new String[0]);
+              AlertDialog.Builder builder = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+              builder.setTitle("Буфер обмена (до 20)");
+              builder.setItems(arr, (dialog, which) -> {
+                  String chosen = arr[which];
+                  if (!"(Буфер пока пуст)".equals(chosen) && getCurrentInputConnection() != null) {
+                      getCurrentInputConnection().commitText(chosen, 1);
+                  }
+              });
+              builder.setNegativeButton("Закрыть", null);
+              android.app.Dialog dialog = builder.create();
+              if (dialog.getWindow() != null && mInputView != null && mInputView.getWindowToken() != null) {
+                  android.view.WindowManager.LayoutParams lp = dialog.getWindow().getAttributes();
+                  lp.token = mInputView.getWindowToken();
+                  lp.type = android.view.WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+                  dialog.getWindow().setAttributes(lp);
+              }
+              dialog.show();
+          }
+
+          private void toggleCustomLanguage(Button langBtn) {
+              mCustomLangRu = !mCustomLangRu;
+              if (langBtn != null) {
+                  langBtn.setText(mCustomLangRu ? "Язык: РУС" : "Язык: АНГЛ");
+              }
+              try {
+                  if (mKeyboardSwitcher != null) {
+                      mKeyboardSwitcher.switchToNextSubtype();
+                  }
+              } catch (Throwable ignored) {
+              }
+          }
+
+          private View wrapWithCustomToolbar(View originalView) {
+              if (originalView == null) {
+                  return null;
+              }
+              try {
+                  ViewGroup parent = (ViewGroup) originalView.getParent();
+                  if (parent != null) {
+                      parent.removeView(originalView);
+                  }
+                  View wrapper = LayoutInflater.from(this).inflate(
+                          getResources().getIdentifier("input_view", "layout", getPackageName()),
+                          null,
+                          false
+                  );
+                  if (wrapper == null) {
+                      return originalView;
+                  }
+                  FrameLayout slot = wrapper.findViewById(
+                          getResources().getIdentifier("custom_keyboard_slot", "id", getPackageName())
+                  );
+                  if (slot == null) {
+                      return originalView;
+                  }
+                  slot.addView(originalView, new FrameLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.WRAP_CONTENT
+                  ));
+                  mCustomToolbarView = wrapper.findViewById(
+                          getResources().getIdentifier("custom_top_toolbar", "id", getPackageName())
+                  );
+                  Button clipBtn = wrapper.findViewById(
+                          getResources().getIdentifier("btn_clipboard_20", "id", getPackageName())
+                  );
+                  Button langBtn = wrapper.findViewById(
+                          getResources().getIdentifier("btn_switch_lang", "id", getPackageName())
+                  );
+                  if (clipBtn != null) {
+                      clipBtn.setOnClickListener(v -> showCustomClipboardDialog());
+                  }
+                  if (langBtn != null) {
+                      langBtn.setOnClickListener(v -> toggleCustomLanguage(langBtn));
+                  }
+                  return wrapper;
+              } catch (Throwable t) {
+                  return originalView;
+              }
+          }
+
+          private int getCustomToolbarHeight() {
+              if (mCustomToolbarView != null && mCustomToolbarView.getVisibility() == View.VISIBLE) {
+                  int h = mCustomToolbarView.getHeight();
+                  if (h > 0) {
+                      return h;
+                  }
+                  mCustomToolbarView.measure(
+                          View.MeasureSpec.makeMeasureSpec(getResources().getDisplayMetrics().widthPixels, View.MeasureSpec.EXACTLY),
+                          View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                  );
+                  return mCustomToolbarView.getMeasuredHeight();
+              }
+              return 0;
+          }
+          """
+
+          class_match = re.search(r"public class LatinIME[^{]*\{", src)
+          assert class_match, "Could not find LatinIME class declaration"
+          insert_pos = class_match.end()
+          src = src[:insert_pos] + "\n" + helper_block + "\n" + src[insert_pos:]
+
+          # 3. Оборачиваем view в setInputView(final View view) безопасно
+          set_iv_pattern = re.compile(r"(public\s+void\s+setInputView\s*\(\s*final\s+View\s+view\s*\)\s*\{)")
+          assert set_iv_pattern.search(src), "Could not find setInputView(final View view)"
+          src = set_iv_pattern.sub(r"\1\n        view = wrapWithCustomToolbar(view);", src, count=1)
+
+          # 4. В onComputeInsets учитываем высоту панели сверху безопасно
+          insets_pattern = re.compile(r"(public\s+void\s+onComputeInsets\s*\(\s*final\s+Insets\s+outInsets\s*\)\s*\{[^}]*if\s*\(\s*mInputView\s*==\s*null\s*\)\s*\{\s*return;\s*\})", re.DOTALL)
+          m_insets = insets_pattern.search(src)
+          if m_insets:
+              after = m_insets.end()
+              add_insets = """
+              int tbH = getCustomToolbarHeight();
+              if (tbH > 0) {
+                  outInsets.contentTopInsets += tbH;
+                  outInsets.visibleTopInsets += tbH;
+              }
+              """
+              src = src[:after] + "\n" + add_insets + "\n" + src[after:]
+
+          latin_path.write_text(src, encoding="utf-8")
+          print("Patched LatinIME.java successfully.")
+          PY
+
+      - name: Build debug APK with Gradle
+        run: |
+          cd upstream_kb
+          gradle assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: custom-simple-keyboard-apk
+          path: upstream_kb/app/build/outputs/apk/debug/*.apk
