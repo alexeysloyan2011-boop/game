@@ -107,7 +107,11 @@ jobs:
           EOF
           python3 patch.py
       - name: Build APK
-        run: bash gradlew assembleDebug
+        run: |
+          url=$(grep distributionUrl gradle/wrapper/gradle-wrapper.properties | cut -d= -f2 | tr -d '\\\r')
+          wget -qO g.zip "$url"
+          unzip -q g.zip
+          ./gradle-*/bin/gradle assembleDebug
       - uses: actions/upload-artifact@v6
         with:
           name: keyboard
