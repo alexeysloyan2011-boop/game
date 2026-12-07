@@ -12,7 +12,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Add clipboard history
+      - name: Add clipboard and toolbar
         run: |
           cat > patch.py <<'EOF'
           p = 'app/src/main/java/rkr/simplekeyboard/inputmethod/latin/LatinIME.java'
@@ -23,7 +23,9 @@ jobs:
               assert s.count(old) == 1, 'not found: ' + old
               s = s.replace(old, new)
 
-          sub('return showInputMethodPicker();', 'return showClipboard();')
+          sub('super.setInputView(view);', 'super.setInputView(view);\naddToolbar();')
+          sub('final int visibleTopY = inputHeight - visibleKeyboardView.getHeight();',
+              'final int visibleTopY = toolbarTop(inputHeight - visibleKeyboardView.getHeight());')
           sub('super.onCreate();', 'super.onCreate();\nclipboard().addPrimaryClipChangedListener(mClipListener);')
           sub('mSettings.onDestroy();', 'clipboard().removePrimaryClipChangedListener(mClipListener);\nmSettings.onDestroy();')
 
@@ -68,10 +70,58 @@ jobs:
               clipPrefs().edit().putString("list", new org.json.JSONArray(list).toString()).apply();
           }
 
-          private boolean showClipboard() {
+          private View mToolbar;
+
+          private void addToolbar() {
+              final View kv = mKeyboardSwitcher.getMainKeyboardView();
+              if (kv == null || !(kv.getParent() instanceof android.view.ViewGroup)) return;
+              final android.view.ViewGroup parent = (android.view.ViewGroup) kv.getParent();
+              if ("toolbar_box".equals(parent.getTag())) return;
+              final int index = parent.indexOfChild(kv);
+              final LayoutParams params = kv.getLayoutParams();
+              parent.removeView(kv);
+
+              final android.widget.LinearLayout bar = new android.widget.LinearLayout(this);
+              bar.setBackgroundColor(0xFF000000);
+              final android.widget.TextView clips = toolbarButton("📋 Буфер");
+              clips.setOnClickListener(v -> showClipboard());
+              final android.widget.TextView language = toolbarButton("🌐 Язык");
+              language.setOnClickListener(v -> mRichImm.switchToNextInputMethod(
+                      getWindow().getWindow().getAttributes().token, true));
+              language.setOnLongClickListener(v -> showInputMethodPicker());
+              bar.addView(clips, new android.widget.LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
+              bar.addView(language, new android.widget.LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
+
+              final android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+              box.setTag("toolbar_box");
+              box.setOrientation(android.widget.LinearLayout.VERTICAL);
+              final int height = Math.round(40 * getResources().getDisplayMetrics().density);
+              box.addView(bar, new android.widget.LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, height));
+              box.addView(kv, new android.widget.LinearLayout.LayoutParams(
+                      LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+              parent.addView(box, index, params);
+              mToolbar = bar;
+          }
+
+          private android.widget.TextView toolbarButton(final String label) {
+              final android.widget.TextView t = new android.widget.TextView(this);
+              t.setText(label);
+              t.setTextColor(0xFFFFFFFF);
+              t.setTextSize(15);
+              t.setGravity(Gravity.CENTER);
+              return t;
+          }
+
+          private int toolbarTop(final int fallback) {
+              if (mToolbar == null || !mToolbar.isShown()) return fallback;
+              final int[] position = new int[2];
+              mToolbar.getLocationInWindow(position);
+              return Math.min(position[1], fallback);
+          }
+
+          private void showClipboard() {
               final View keyboard = mKeyboardSwitcher.getMainKeyboardView();
-              if (keyboard == null || isShowingOptionDialog()) return false;
-              if (isPhoneLocked()) return showInputMethodPicker();
+              if (keyboard == null || isShowingOptionDialog() || isPhoneLocked()) return;
               final java.util.ArrayList<String> list = loadClips();
               final CharSequence[] labels = new CharSequence[list.size()];
               for (int i = 0; i < labels.length; i++) {
@@ -85,10 +135,6 @@ jobs:
               else b.setItems(labels, (d, i) -> onTextInput(list.get(i)));
               b.setPositiveButton("Закрыть", null);
               b.setNegativeButton("Очистить", (d, w) -> clipPrefs().edit().clear().apply());
-              b.setNeutralButton("Клавиатуры", (d, w) -> {
-                  d.dismiss();
-                  showInputMethodPicker();
-              });
               mOptionsDialog = b.create();
               final Window window = mOptionsDialog.getWindow();
               final android.view.WindowManager.LayoutParams lp = window.getAttributes();
@@ -97,7 +143,6 @@ jobs:
               window.setAttributes(lp);
               window.addFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
               mOptionsDialog.show();
-              return true;
           }
           '''
 
