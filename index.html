@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2b1b10" />
+  <title>Русские шашки 3D</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #19120d; color: #f6efe6; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    .header { display: flex; justify-content: space-between; align-items: center; background: #261b14; padding: 10px 16px; border-bottom: 1px solid #453123; z-index: 2; }
+    .status { font-size: 15px; font-weight: 600; }
+    .score { font-size: 13px; color: #d4c3af; }
+    #canvas-wrap { flex: 1; position: relative; width: 100%; overflow: hidden; touch-action: none; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; background: #261b14; border-top: 1px solid #453123; z-index: 2; }
+    .ctrl { height: 42px; border-radius: 10px; border: 1px solid #4a3728; background: #33241a; color: #f6efe6; font-size: 14px; font-weight: 500; padding: 0 12px; cursor: pointer; }
+    .primary { background: #b4692e; border-color: #cf7d3c; color: #fff; }
+  </style>
+  <script src="https://unpkg.com/three@0.169.0/build/three.min.js"></script>
+</head>
+<body>
+  <div class="header">
+    <div class="status" id="status">Ход белых</div>
+    <div class="score" id="score">Белые: 12 · Чёрные: 12</div>
+  </div>
+  <div id="canvas-wrap"></div>
+  <div class="controls">
+    <select class="ctrl" id="mode">
+      <option value="bot-easy">Против бота (Лёгкий)</option>
+      <option value="bot-hard" selected>Против бота (Умный)</option>
+      <option value="pvp">Вдвоём на экране</option>
+    </select>
+    <button class="ctrl primary" id="reset">Новая партия</button>
+  </div>
+<script>
+(function(){
+  let board = [], turn = "w", selected = null, legalMoves = [], winner = null, animating = false;
+  const wrap = document.getElementById("canvas-wrap");
+  const statusEl = document.getElementById("status");
+  const scoreEl = document.getElementById("score");
+  const modeEl = document.getElementById("mode");
+  const resetEl = document.getElementById("reset");
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x19120d);
+  const camera = new THREE.PerspectiveCamera(42, wrap.clientWidth / wrap.clientHeight, 0.1, 100);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  wrap.appendChild(renderer.domElement);
+  scene.add(new THREE.AmbientLight(0xfff4e4, 0.65));
+  const dirLight = new THREE.DirectionalLight(0xfff1dc, 1.35);
+  dirLight.position.set(5.5, 11, 6.5);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(1024, 1024);
+  scene.add(dirLight);
+  const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.35);
+  fillLight.position.set(-6, 7, -5);
+  scene.add(fillLight);
+  const frameMesh = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.42, 9.0), new THREE.MeshStandardMaterial({ color: 0x4a2c18, roughness: 0.55 }));
+  frameMesh.position.y = -0.23; frameMesh.receiveShadow = true; frameMesh.castShadow = true;
+  scene.add(frameMesh);
+  const cellMeshes = [], hintGroup = new THREE.Group(), pieceGroup = new THREE.Group();
+  scene.add(hintGroup); scene.add(pieceGroup);
+  const lightSqMat = new THREE.MeshStandardMaterial({ color: 0xeed9b7, roughness: 0.5 });
+  const darkSqMat = new THREE.MeshStandardMaterial({ color: 0x87522e, roughness: 0.55 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf6ebd9, roughness: 0.32 });
+  const blackMat = new THREE.MeshStandardMaterial({ color: 0x241f1c, roughness: 0.35 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.75, roughness: 0.25 });
+  for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+    const sq = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 1), (r+c)%2===1 ? darkSqMat : lightSqMat);
+    sq.position.set(c - 3.5, -0.04, r - 3.5);
+    sq.receiveShadow = true;
+    sq.userData = { r, c };
+    scene.add(sq); cellMeshes.push(sq);
+  }
+  let azimuth = 0, targetAzimuth = 0, polar = 0.82, radius = 11.8, dragging = false, lx = 0, ly = 0, movedDist = 0;
+  function updateCamera() {
+    camera.position.set(radius * Math.sin(polar) * Math.sin(azimuth), radius * Math.cos(polar), radius * Math.sin(polar) * Math.cos(azimuth));
+    camera.lookAt(0, 0, 0);
+  }
+  updateCamera();
+  const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+  wrap.addEventListener("pointerdown", e => { dragging = true; lx = e.clientX; ly = e.clientY; movedDist = 0; });
+  window.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    const dx = e.clientX - lx, dy = e.clientY - ly;
+    movedDist += Math.hypot(dx, dy);
+    targetAzimuth -= dx * 0.008;
+    azimuth = targetAzimuth;
+    polar = Math.max(0.32, Math.min(1.25, polar - dy * 0.008));
+    lx = e.clientX; ly = e.clientY; updateCamera();
+  });
+  window.addEventListener("pointerup", e => {
+    if (dragging && movedDist < 7) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects([...cellMeshes, ...pieceGroup.children], true);
+      if (hits.length) {
+        let obj = hits[0].object;
+        while (obj && obj.userData.r === undefined) obj = obj.parent;
+        if (obj && obj.userData.r !== undefined) onCell(obj.userData.r, obj.userData.c);
+      }
+    }
+    dragging = false;
+  });
+  function inB(r,c){ return r>=0 && r<8 && c>=0 && c<8; }
+  function isPromo(col,r){ return (col==="w"&&r===0)||(col==="b"&&r===7); }
+  function getPieceCaptures(b, sr, sc, sp) {
+    const res = [], dirs = [[-1,-1],[-1,1],[1,-1],[1,1]];
+    function dfs(r, c, king, capSet, steps, caps, promo) {
+      let next = false;
+      for (const [dr,dc] of dirs) {
+        if (!king) {
+          const mr=r+dr, mc=c+dc, lr=r+2*dr, lc=c+2*dc;
+          if (!inB(lr,lc)) continue;
+          const t = b[mr][mc], k = mr+","+mc;
+          if (t && t.color !== sp.color && !capSet.has(k) && (b[lr][lc]===null || (lr===sr&&lc===sc))) {
+            next = true; const pNow = isPromo(sp.color, lr); const ns = new Set(capSet); ns.add(k);
+            dfs(lr, lc, king||pNow, ns, [...steps,{from:{r,c},to:{r:lr,c:lc},cap:{r:mr,c:mc}}], [...caps,{r:mr,c:mc}], promo||pNow);
+          }
+        } else {
+          let qr=r+dr, qc=c+dc;
+          while (inB(qr,qc)) {
+            const cell = b[qr][qc];
+            if (cell !== null && !(qr===sr && qc===sc)) {
+              const k = qr+","+qc;
+              if (cell.color !== sp.color && !capSet.has(k)) {
+                let lr=qr+dr, lc=qc+dc;
+                while (inB(lr,lc)) {
+                  if (b[lr][lc] !== null && !(lr===sr && lc===sc)) break;
+                  next = true; const ns = new Set(capSet); ns.add(k);
+                  dfs(lr, lc, true, ns, [...steps,{from:{r,c},to:{r:lr,c:lc},cap:{r:qr,c:qc}}], [...caps,{r:qr,c:qc}], promo);
+                  lr+=dr; lc+=dc;
+                }
+              }
+              break;
+            }
+            qr+=dr; qc+=dc;
+          }
+        }
+      }
+      if (!next && steps.length) res.push({from:{r:sr,c:sc}, to:steps[steps.length-1].to, steps, captures:caps, promoted:promo});
+    }
+    dfs(sr, sc, sp.king, new Set(), [], [], false);
+    return res;
+  }
+  function getPieceQuiet(b, r, c, p) {
+    const res = [], dirs = p.king ? [[-1,-1],[-1,1],[1,-1],[1,1]] : p.color==="w" ? [[-1,-1],[-1,1]] : [[1,-1],[1,1]];
+    for (const [dr,dc] of dirs) {
+      if (!p.king) {
+        const nr=r+dr, nc=c+dc;
+        if (inB(nr,nc) && b[nr][nc]===null) res.push({from:{r,c},to:{r:nr,c:nc},steps:[{from:{r,c},to:{r:nr,c:nc}}],captures:[],promoted:isPromo(p.color,nr)});
+      } else {
+        let nr=r+dr, nc=c+dc;
+        while (inB(nr,nc) && b[nr][nc]===null) {
+          res.push({from:{r,c},to:{r:nr,c:nc},steps:[{from:{r,c},to:{r:nr,c:nc}}],captures:[],promoted:false});
+          nr+=dr; nc+=dc;
+        }
+      }
+    }
+    return res;
+  }
+  function getLegalMoves(b, pl) {
+    const caps=[], quiet=[];
+    for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+      const p=b[r][c]; if (!p || p.color!==pl) continue;
+      const pc = getPieceCaptures(b,r,c,p);
+      if (pc.length) caps.push(...pc); else if (!caps.length) quiet.push(...getPieceQuiet(b,r,c,p));
+    }
+    return caps.length ? caps : quiet;
+  }
+  function applyMove(b, m) {
+    const nb = b.map(row => row.map(cell => cell ? {...cell} : null));
+    const p = nb[m.from.r][m.from.c];
+    nb[m.from.r][m.from.c] = null;
+    for (const cap of m.captures) nb[cap.r][cap.c] = null;
+    nb[m.to.r][m.to.c] = {color:p.color, king:p.king || m.promoted};
+    return nb;
+  }
+  function evalB(b, ai) {
+    let s = 0;
+    for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+      const p=b[r][c]; if (!p) continue;
+      let v = p.king ? 330 : 100 + (p.color==="w"?7-r:r)*6;
+      s += p.color===ai ? v : -v;
+    }
+    return s;
+  }
+  function makePieceMesh(p, r, c, isSel) {
+    const g = new THREE.Group();
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.39, 0.16, 32), p.color==="w" ? whiteMat : blackMat);
+    disc.position.y = 0.08; disc.castShadow = true; disc.receiveShadow = true; g.add(disc);
+    if (p.king) {
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.07, 24), goldMat);
+      crown.position.y = 0.19; crown.castShadow = true; g.add(crown);
+    }
+    g.position.set(c - 3.5, isSel ? 0.14 : 0, r - 3.5);
+    g.userData = { r, c };
+    return g;
+  }
+  function syncScene() {
+    let wCount = 0, bCount = 0;
+    while (pieceGroup.children.length) pieceGroup.remove(pieceGroup.children[0]);
+    while (hintGroup.children.length) hintGroup.remove(hintGroup.children[0]);
+    for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+      const p = board[r][c];
+      if (p) {
+        if (p.color==="w") wCount++; else bCount++;
+        const isSel = selected && selected.r===r && selected.c===c;
+        pieceGroup.add(makePieceMesh(p, r, c, isSel));
+      }
+    }
+    scoreEl.textContent = "Белые: " + wCount + " · Чёрные: " + bCount;
+    if (winner) statusEl.textContent = winner === "w" ? "Победа белых!" : "Победа чёрных!";
+    else statusEl.textContent = turn === "w" ? "Ход белых" : (modeEl.value==="pvp" ? "Ход чёрных" : "Думает бот...");
+    if (selected) {
+      const act = legalMoves.filter(m => m.from.r===selected.r && m.from.c===selected.c);
+      for (const m of act) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.26, 24), new THREE.MeshBasicMaterial({ color: m.captures.length ? 0xef4444 : 0x22c55e, side: THREE.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(m.to.c - 3.5, 0.01, m.to.r - 3.5);
+        hintGroup.add(ring);
+      }
+    }
+  }
+  function animateAndCommit(move, nextTurn) {
+    animating = true;
+    const movingPiece = pieceGroup.children.find(ch => ch.userData.r === move.from.r && ch.userData.c === move.from.c);
+    const start = performance.now(), dur = 320;
+    function step(now) {
+      const t = Math.min(1, (now - start) / dur);
+      const ease = t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2;
+      if (movingPiece) {
+        movingPiece.position.x = (move.from.c + (move.to.c - move.from.c) * ease) - 3.5;
+        movingPiece.position.z = (move.from.r + (move.to.r - move.from.r) * ease) - 3.5;
+        movingPiece.position.y = Math.sin(t * Math.PI) * (move.captures.length ? 0.55 : 0.25);
+      }
+      if (t < 1) requestAnimationFrame(step);
+      else {
+        board = applyMove(board, move);
+        turn = nextTurn; selected = null; animating = false;
+        legalMoves = getLegalMoves(board, turn);
+        if (!legalMoves.length) winner = turn === "w" ? "b" : "w";
+        else if (modeEl.value === "pvp") {
+          const goal = nextTurn === "b" ? Math.PI : 0;
+          const delta = Math.atan2(Math.sin(goal - azimuth), Math.cos(goal - azimuth));
+          targetAzimuth = azimuth + delta;
+        }
+        syncScene();
+        if (!winner && modeEl.value !== "pvp" && turn === "b") setTimeout(botStep, 220);
+      }
+    }
+    requestAnimationFrame(step);
+  }
+  function botStep() {
+    if (winner || turn !== "b" || modeEl.value === "pvp" || animating) return;
+    const depth = modeEl.value === "bot-hard" ? 4 : 2;
+    const moves = getLegalMoves(board, "b");
+    if (!moves.length) { winner = "w"; syncScene(); return; }
+    function ab(st, d, a, bt, t) {
+      const lm = getLegalMoves(st, t);
+      if (!lm.length) return t==="b" ? -10000-d*50 : 10000+d*50;
+      if (d===0) return evalB(st, "b");
+      const nt = t==="w"?"b":"w";
+      if (t==="b") { let v=-Infinity; for (const m of lm) { v=Math.max(v, ab(applyMove(st,m),d-1,a,bt,nt)); a=Math.max(a,v); if(a>=bt)break; } return v; }
+      else { let v=Infinity; for (const m of lm) { v=Math.min(v, ab(applyMove(st,m),d-1,a,bt,nt)); bt=Math.min(bt,v); if(a>=bt)break; } return v; }
+    }
+    let best=-Infinity, choice=moves[0];
+    for (const m of moves) { const sc = ab(applyMove(board,m), depth-1, -Infinity, Infinity, "w"); if (sc > best) { best = sc; choice = m; } }
+    animateAndCommit(choice, "w");
+  }
+  function onCell(r, c) {
+    if (winner || animating || (modeEl.value !== "pvp" && turn === "b")) return;
+    const p = board[r][c];
+    if (p && p.color === turn) {
+      if (legalMoves.some(m => m.from.r===r && m.from.c===c)) { selected = {r, c}; syncScene(); }
+      return;
+    }
+    if (selected) {
+      const matching = legalMoves.filter(m => m.from.r===selected.r && m.from.c===selected.c && m.to.r===r && m.to.c===c);
+      if (matching.length) {
+        const chosen = matching.sort((a,b) => b.captures.length - a.captures.length)[0];
+        animateAndCommit(chosen, turn === "w" ? "b" : "w");
+      }
+    }
+  }
+  function init() {
+    board = Array.from({length:8}, (_, r) => Array.from({length:8}, (_, c) => (r+c)%2===1 ? (r<3 ? {color:"b",king:false} : r>4 ? {color:"w",king:false} : null) : null));
+    turn = "w"; selected = null; winner = null; animating = false;
+    const delta = Math.atan2(Math.sin(-azimuth), Math.cos(-azimuth));
+    targetAzimuth = azimuth + delta;
+    legalMoves = getLegalMoves(board, turn); syncScene();
+  }
+  function loop() {
+    requestAnimationFrame(loop);
+    if (!dragging && Math.abs(targetAzimuth - azimuth) > 0.0005) {
+      azimuth += (targetAzimuth - azimuth) * 0.085;
+      updateCamera();
+    }
+    renderer.render(scene, camera);
+  }
+  loop();
+  window.addEventListener("resize", () => { camera.aspect = wrap.clientWidth / wrap.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(wrap.clientWidth, wrap.clientHeight); });
+  resetEl.onclick = init; modeEl.onchange = init; init();
+})();
+</script>
+</body>
+</html>
