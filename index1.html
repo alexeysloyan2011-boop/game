@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Шахматы 3D</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, #app { width: 100vw; height: 100dvh; overflow: hidden; background: #0b1324; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; }
+    .hud-top { position: fixed; top: 14px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 20; }
+    .pill { pointer-events: auto; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.28); color: #f8fafc; padding: 8px 16px; border-radius: 999px; font-size: 14px; cursor: pointer; }
+    .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(8, 14, 28, 0.68); z-index: 30; }
+    .btn-primary { background: #2563eb; color: #fff; border: none; padding: 14px 28px; border-radius: 999px; font-size: 16px; font-weight: 500; cursor: pointer; min-width: 220px; text-align: center; }
+    .btn-secondary { background: rgba(30, 41, 59, 0.92); color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.35); padding: 14px 28px; border-radius: 999px; font-size: 16px; font-weight: 500; cursor: pointer; min-width: 220px; text-align: center; }
+  </style>
+  <script src="https://unpkg.com/three@0.161.0/build/three.min.js"></script>
+</head>
+<body>
+  <div id="app">
+    <div class="hud-top">
+      <div class="pill" id="status">Шахматы 3D · Ход белых</div>
+      <div class="pill" id="resetBtn">Меню</div>
+    </div>
+    <div class="overlay" id="menu">
+      <div style="font-size:24px;font-weight:500;margin-bottom:6px;">Шахматы 3D</div>
+      <div class="btn-primary" id="botBtn">Играть с ботом</div>
+      <div class="btn-secondary" id="friendBtn">Играть с другом</div>
+    </div>
+    <canvas id="c"></canvas>
+  </div>
+  <script>
+    // Разработчик: Алексей Слоян — Автономная 3D-сцена шахмат (index1.html)
+    let mode = "bot", turn = "w";
+    function startGame(m) {
+      mode = m; turn = "w";
+      document.getElementById("menu").style.display = "none";
+      document.getElementById("status").textContent = "Ход белых";
+    }
+    document.getElementById("botBtn").onclick = () => startGame("bot");
+    document.getElementById("friendBtn").onclick = () => startGame("friend");
+    document.getElementById("resetBtn").onclick = () => { document.getElementById("menu").style.display = "flex"; };
+    const canvas = document.getElementById("c");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1324);
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.3));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.5);
+    dl.position.set(5, 10, 6);
+    scene.add(dl);
+    const board = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.4, 8.8), new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.75 }));
+    frame.position.y = -0.22;
+    board.add(frame);
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const sq = new THREE.Mesh(
+          new THREE.BoxGeometry(1, 0.08, 1),
+          new THREE.MeshStandardMaterial({ color: (r + c) % 2 === 0 ? 0xe6d3b3 : 0x6b442a, roughness: 0.7 })
+        );
+        sq.position.set(c - 3.5, 0, r - 3.5);
+        board.add(sq);
+      }
+    }
+    scene.add(board);
+    function resize() {
+      const w = window.innerWidth, h = window.innerHeight;
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      const dist = h > w ? 14.8 : 10.6;
+      camera.position.set(0, dist * 0.78, dist * 0.76);
+      camera.lookAt(0, 0, 0);
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener("resize", resize);
+    resize();
+    function loop() { renderer.render(scene, camera); requestAnimationFrame(loop); }
+    loop();
+  </script>
+</body>
+  </html>
