@@ -47,7 +47,7 @@ jobs:
         shell: cmd
         run: |
           cd /d "%GITHUB_WORKSPACE%\project"
-          cl.exe /nologo /LD /EHsc /std:c++17 /O2 /MD /DWIN32 /D_WINDOWS /I "sdk\inc" "PlayerModelSwitcher.cpp" /link /LIBPATH:"sdk\lib" ScriptHookRDR.lib /OUT:"PlayerModelSwitcher.asi"
+          cl.exe /nologo /LD /EHsc /std:c++17 /O2 /MD /DWIN32 /D_WINDOWS /I "sdk\inc" "PlayerModelSwitcher.cpp" /link /LIBPATH:"sdk\lib" ScriptHookRDR.lib user32.lib /OUT:"PlayerModelSwitcher.asi"
           if errorlevel 1 exit /b 1
 
       - name: Upload ASI artifact
