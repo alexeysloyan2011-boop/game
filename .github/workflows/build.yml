@@ -1,0 +1,35 @@
+name: Build PlayerModelSwitcher ASI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project archive
+        shell: pwsh
+        run: |
+          $archive = Get-ChildItem -Path . -Filter "PlayerModelSwitcher_GitHub_Build.zip" -Recurse | Select-Object -First 1
+          if (-not $archive) { throw "PlayerModelSwitcher_GitHub_Build.zip not found" }
+          Expand-Archive -LiteralPath $archive.FullName -DestinationPath "$env:GITHUB_WORKSPACE\project" -Force
+          if (-not (Test-Path "project\PlayerModelSwitcher.cpp")) { throw "PlayerModelSwitcher.cpp not found after extraction" }
+
+      - name: Build x64 ASI with MSVC
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
+          cd project
+          cl.exe /nologo /LD /EHsc /std:c++17 /O2 /MD /DWIN32 /D_WINDOWS /I "sdk\inc" "PlayerModelSwitcher.cpp" /link /LIBPATH:"sdk\lib" ScriptHookRDR.lib /OUT:"PlayerModelSwitcher.asi"
+
+      - name: Upload ASI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlayerModelSwitcher-ASI
+          path: project/PlayerModelSwitcher.asi
+          if-no-files-found: error
